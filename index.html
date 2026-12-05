@@ -36,7 +36,7 @@
       pointer-events: none; z-index: 10; padding-top: 4px;
     }
     .score-card {
-      background: rgba(12, 15, 22, 0.82);
+      background: rgba(12, 15, 22, 0.84);
       border: 1px solid rgba(255,255,255,0.18);
       padding: 6px 12px; border-radius: 10px;
       backdrop-filter: blur(8px);
@@ -133,15 +133,16 @@
 
     .right-pad {
       flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;
-      max-width: 220px;
+      max-width: 230px;
     }
-    .rot-row { display: flex; gap: 6px; width: 100%; }
+    .rot-row { display: flex; gap: 5px; width: 100%; }
     .rot-btn {
       flex: 1; min-width: 0; height: 42px; border-radius: 10px;
       border: 1px solid rgba(255,255,255,0.2);
-      background: #313d55; color: #fff; font-size: 18px; font-weight: 900;
+      background: #313d55; color: #fff; font-size: 16px; font-weight: 900;
       cursor: pointer; padding: 0;
     }
+    .rot-btn.snap { background: #3b4b68; font-size: 13px; color: #80d8ff; }
     .rot-btn.active { background: #ffd54f; color: #111; transform: scale(0.94); }
 
     #main-btn {
@@ -196,8 +197,8 @@
       <div class="stat-sub" id="spent-text">溶かした金額: ¥0</div>
     </div>
     <div class="score-card" style="text-align:right;">
-      <div style="font-size:10px; color:#90a4ae;">建築ブロック</div>
-      <div style="font-size:16px; font-weight:900; color:#80d8ff;" id="placed-text">0 本</div>
+      <div style="font-size:10px; color:#90a4ae;" id="wr-label">👑 世界1位: --段</div>
+      <div style="font-size:16px; font-weight:900; color:#80d8ff;" id="placed-text">建築: 0 本</div>
     </div>
   </div>
 
@@ -231,6 +232,7 @@
       <div class="right-pad">
         <div class="rot-row">
           <button class="rot-btn" data-key="rotL">↺</button>
+          <button class="rot-btn snap" id="snap-rot-btn">90°</button>
           <button class="rot-btn" data-key="rotR">↻</button>
         </div>
         <button id="main-btn">👇 掴む！(¥100)</button>
@@ -264,19 +266,40 @@
     import * as THREE from 'three';
     import * as CANNON from 'cannon-es';
 
-    // --- サウンド ---
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // --- サウンドエンジン (Web Audio API) ---
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
     function playTone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const now = audioCtx.currentTime + delay;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const ctx = getAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(vol, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.connect(gain); gain.connect(ctx.destination);
       osc.start(now); osc.stop(now + dur);
+    }
+
+    // 木がぶつかるリアル打撃音
+    let lastWoodSoundTime = 0;
+    function playWoodHit(impactSpeed) {
+      const now = performance.now();
+      if (now - lastWoodSoundTime < 45 || impactSpeed < 0.7) return;
+      lastWoodSoundTime = now;
+      const vol = Math.min(0.16, (impactSpeed - 0.5) * 0.03);
+      const pitch = 190 + Math.random() * 75;
+      playTone(pitch, 0.045, 'triangle', vol, 0);
     }
 
     function playCoinSound() {
@@ -300,7 +323,7 @@
       playTone(base * 2.0, 0.35, 'sine', 0.24, 0.15);
     }
 
-    // --- リアル木目テクスチャ ---
+    // --- リアル木目テクスチャ生成 ---
     function createWoodTexture(hueShift = 0) {
       const c = document.createElement('canvas');
       c.width = 256; c.height = 128;
@@ -327,10 +350,10 @@
     const BLOCK_L = 1.8, BLOCK_H = 0.36, BLOCK_W = 0.6;
     const BUILD_X = -2.5, POOL_X = 2.5;
     const ARM_TOP_Y = 5.4;
-    const CLAW_OPEN = 0.78;
-    const CLAW_CLOSED = 0.22;
+    const CLAW_OPEN = 0.80;
+    const CLAW_MIN_CLOSED = 0.21; // 縦向き・横倒し(厚み0.36)も確実に挟める最小幅
 
-    // --- Three.js セットアップ ---
+    // --- Three.js リアルライティング＆セットアップ ---
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0d1017);
     scene.fog = new THREE.Fog(0x0d1017, 18, 36);
@@ -376,7 +399,7 @@
     renderer.toneMappingExposure = 1.15;
     document.body.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.75));
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.78));
     const dirLight = new THREE.DirectionalLight(0xfff7ed, 1.4);
     dirLight.position.set(4, 13, 6);
     dirLight.castShadow = true;
@@ -433,11 +456,12 @@
       setTimeout(() => el.remove(), 920);
     }
 
-    // --- Cannon-es ガチ物理ワールド ---
+    // --- Cannon-es リアル物理ワールド ---
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.81, 0) });
     world.broadphase = new CANNON.SAPBroadphase(world);
-    world.solver.iterations = 20;
-    world.defaultContactMaterial.contactEquationStiffness = 2e6;
+    world.allowSleep = true; // 静止したブロックをリアルに安定させる
+    world.solver.iterations = 24;
+    world.defaultContactMaterial.contactEquationStiffness = 3e6;
     world.defaultContactMaterial.contactEquationRelaxation = 4;
 
     const woodMat = new CANNON.Material('wood');
@@ -445,15 +469,21 @@
     const chuteMat = new CANNON.Material('chute');
 
     world.addContactMaterial(new CANNON.ContactMaterial(woodMat, woodMat, {
-      friction: 0.46, restitution: 0.02,
-      contactEquationStiffness: 2e6, contactEquationRelaxation: 4
+      friction: 0.48,
+      restitution: 0.02,
+      contactEquationStiffness: 3e6,
+      contactEquationRelaxation: 4
     }));
+    // 爪と木：強力な保持力（friction: 2.2）＋押し込み爆発を防ぐ適度な接触剛性
     world.addContactMaterial(new CANNON.ContactMaterial(clawMat, woodMat, {
-      friction: 1.5, restitution: 0.0,
-      contactEquationStiffness: 4.5e5, contactEquationRelaxation: 5
+      friction: 2.2,
+      restitution: 0.0,
+      contactEquationStiffness: 6e5,
+      contactEquationRelaxation: 5
     }));
     world.addContactMaterial(new CANNON.ContactMaterial(chuteMat, woodMat, {
-      friction: 0.05, restitution: 0.02
+      friction: 0.04,
+      restitution: 0.02
     }));
 
     function addStaticBox(x, y, z, w, h, d, color, rotZ = 0, glass = false, mat = woodMat, metalness = 0.2) {
@@ -480,35 +510,57 @@
       }
 
       const body = new CANNON.Body({ mass: 0, material: mat });
-      body.addShape(new CANNON.Box(new CANNON.Vec3(w/2, h/2, d/2)));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)));
       body.position.set(x, y, z);
       body.quaternion.setFromEuler(0, 0, rotZ);
       world.addBody(body);
     }
 
+    // 建築エリア台座 (左)
     addStaticBox(BUILD_X, -0.25, 0, 3.6, 0.5, 3.6, 0x1e293b, 0, false, woodMat, 0.55);
+    // ブロックプール底＆透明アクリル壁 (右)
     addStaticBox(POOL_X, -0.25, 0, 3.8, 0.5, 3.8, 0x263238, 0, false, woodMat, 0.45);
     addStaticBox(POOL_X - 1.95, 0.65, 0, 0.16, 1.4, 3.8, 0, 0, true);
     addStaticBox(POOL_X + 1.95, 0.50, 0, 0.16, 1.1, 3.8, 0, 0, true);
     addStaticBox(POOL_X, 0.65, -1.95, 3.9, 1.4, 0.16, 0, 0, true);
     addStaticBox(POOL_X, 0.65, 1.95, 3.9, 1.4, 0.16, 0, 0, true);
 
+    // 右からの供給シュート
     addStaticBox(POOL_X + 2.55, 2.15, 0, 2.3, 0.14, 2.2, 0x1b6b4c, 0.55, true, chuteMat);
     addStaticBox(POOL_X + 2.55, 2.65, -1.15, 2.3, 0.9, 0.12, 0, 0.55, true, chuteMat);
     addStaticBox(POOL_X + 2.55, 2.65,  1.15, 2.3, 0.9, 0.12, 0, 0.55, true, chuteMat);
 
+    // リアルタイム高さレーザー
     const laserMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
     const laserMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), laserMat);
     laserMesh.rotation.x = -Math.PI / 2;
     laserMesh.position.set(BUILD_X, 0.02, 0);
     scene.add(laserMesh);
 
-    const guideDot = new THREE.Mesh(
-      new THREE.RingGeometry(0.18, 0.26, 20),
-      new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+    // 世界1位ライン（赤いレーザー）
+    const wrLaserMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.6, 3.6),
+      new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
     );
-    guideDot.rotation.x = -Math.PI / 2;
-    scene.add(guideDot);
+    wrLaserMesh.rotation.x = -Math.PI / 2;
+    wrLaserMesh.position.set(BUILD_X, -10, 0);
+    scene.add(wrLaserMesh);
+
+    // 着地予測ガイド（向きがわかる＋型クロスヘア）
+    const guideGroup = new THREE.Group();
+    const gBar1 = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.7, 0.12),
+      new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    );
+    const gBar2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.12, 0.6),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+    );
+    gBar1.rotation.x = -Math.PI / 2;
+    gBar2.rotation.x = -Math.PI / 2;
+    guideGroup.add(gBar1, gBar2);
+    guideGroup.position.set(POOL_X, 0.03, 0);
+    scene.add(guideGroup);
 
     // --- アーム＆横掴みL字爪 ---
     const rodMesh = new THREE.Mesh(
@@ -532,18 +584,18 @@
       const metal = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.82, roughness: 0.22 });
       const tipMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.35, roughness: 0.4 });
 
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.92, 0.14), metal);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, 0.14), metal);
       bar.position.set(0, -0.46, 0);
       bar.castShadow = true;
-      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.26), tipMat);
-      lip.position.set(0, -0.92, -sideSign * 0.13);
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.13, 0.28), tipMat);
+      lip.position.set(0, -0.92, -sideSign * 0.14);
       lip.castShadow = true;
       group.add(bar, lip);
       scene.add(group);
 
       const body = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: clawMat });
-      body.addShape(new CANNON.Box(new CANNON.Vec3(0.24, 0.46, 0.07)), new CANNON.Vec3(0, -0.46, 0));
-      body.addShape(new CANNON.Box(new CANNON.Vec3(0.24, 0.065, 0.13)), new CANNON.Vec3(0, -0.92, -sideSign * 0.13));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(0.28, 0.46, 0.07)), new CANNON.Vec3(0, -0.46, 0));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(0.28, 0.065, 0.14)), new CANNON.Vec3(0, -0.92, -sideSign * 0.14));
       world.addBody(body);
 
       body.addEventListener('collide', (e) => {
@@ -551,6 +603,7 @@
         const hitBlock = blocks.find(b => b.body === e.body);
         if (!hitBlock) return;
         hitBlock.touchedClaw = true;
+        hitBlock.body.wakeUp();
 
         if (phase === 'DESCEND') {
           const n = new CANNON.Vec3();
@@ -584,6 +637,7 @@
     let phase = 'AIM_GRAB';
     let phaseTimer = 0;
     let bestTiers = 0;
+    let worldRecordTiers = 0;
     let candidateTiers = 0;
     let candidateTimer = 0;
     let spentYen = 0;
@@ -651,10 +705,22 @@
       mesh.receiveShadow = true;
       scene.add(mesh);
 
-      const body = new CANNON.Body({ mass: 0.5, material: woodMat, linearDamping: 0.08, angularDamping: 0.15 });
-      body.addShape(new CANNON.Box(new CANNON.Vec3(BLOCK_L/2, BLOCK_H/2, BLOCK_W/2)));
+      const body = new CANNON.Body({
+        mass: 0.55,
+        material: woodMat,
+        linearDamping: 0.08,
+        angularDamping: 0.15,
+        allowSleep: true,
+        sleepSpeedLimit: 0.12,
+        sleepTimeLimit: 0.4
+      });
+      body.addShape(new CANNON.Box(new CANNON.Vec3(BLOCK_L / 2, BLOCK_H / 2, BLOCK_W / 2)));
       body.position.set(x, y, z);
       body.quaternion.setFromEuler(0, rotY, 0);
+      body.addEventListener('collide', (e) => {
+        const relVel = e.contact.getImpactVelocityAlongNormal();
+        playWoodHit(Math.abs(relVel));
+      });
       world.addBody(body);
 
       blocks.push({ mesh, body, touchedClaw: false, grabbedOnce: false });
@@ -684,6 +750,7 @@
       }
     }
 
+    // --- 入力バインド ---
     document.querySelectorAll('[data-key]').forEach((btn) => {
       const key = btn.dataset.key;
       const on = (e) => { e.preventDefault(); input[key] = true; btn.classList.add('active'); };
@@ -692,6 +759,15 @@
       btn.addEventListener('pointerup', off);
       btn.addEventListener('pointerleave', off);
       btn.addEventListener('pointercancel', off);
+    });
+
+    // 90度スナップ回転（ジェンガの交互積みに便利）
+    document.getElementById('snap-rot-btn').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (gameOver || (phase !== 'AIM_GRAB' && phase !== 'AIM_PLACE')) return;
+      armPos.rot += Math.PI / 2;
+      armVel.rot = 0;
+      playTone(520, 0.06, 'sine', 0.08);
     });
 
     function triggerMainAction() {
@@ -736,6 +812,22 @@
       updateCamera();
     });
 
+    // --- 世界1位の取得＆ランキング ---
+    async function fetchWorldRecord() {
+      try {
+        const res = await fetch('/api/ranking');
+        const list = await res.json();
+        if (Array.isArray(list) && list.length > 0) {
+          worldRecordTiers = Number(list[0].tiers) || 0;
+          document.getElementById('wr-label').textContent = `👑 世界1位: ${worldRecordTiers}段`;
+          if (worldRecordTiers > 0) {
+            wrLaserMesh.position.y = worldRecordTiers * BLOCK_H;
+          }
+        }
+      } catch {}
+    }
+    fetchWorldRecord();
+
     async function triggerGameOver() {
       if (gameOver) return;
       gameOver = true;
@@ -764,7 +856,7 @@
         const res = await fetch('/api/ranking');
         const list = await res.json();
         box.innerHTML = '<b>🏆 世界ランキング</b>' + list.map((r, i) =>
-          `<div class="rank-item"><span>${i+1}. ${r.name}</span><span>${r.tiers}段 (¥${r.spent})</span></div>`
+          `<div class="rank-item"><span>${i + 1}. ${r.name}</span><span>${r.tiers}段 (¥${r.spent})</span></div>`
         ).join('');
       } catch {
         box.textContent = 'ランキング取得失敗';
@@ -775,7 +867,7 @@
       const name = document.getElementById('name-input').value.trim() || '名無しの建築家';
       localStorage.setItem('ufo_name', name);
       if (bestTiers > 0 || spentYen > 0) {
-        fetch('/api/ranking', {
+        await fetch('/api/ranking', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, tiers: bestTiers, spent: spentYen })
@@ -784,6 +876,7 @@
       location.reload();
     };
 
+    // --- アーム＆爪同期 ---
     function syncClaws(dt) {
       const cosR = Math.cos(armPos.rot);
       const sinR = Math.sin(armPos.rot);
@@ -792,7 +885,9 @@
       headMesh.rotation.y = armPos.rot;
       rodMesh.position.set(armPos.x, (armPos.y + 8) / 2, armPos.z);
       rodMesh.scale.y = Math.max(0.1, 8 - armPos.y);
-      guideDot.position.set(armPos.x, 0.03, armPos.z);
+
+      guideGroup.position.set(armPos.x, 0.03, armPos.z);
+      guideGroup.rotation.y = armPos.rot;
 
       const safeDt = Math.max(dt, 0.008);
       for (const claw of [clawBack, clawFront]) {
@@ -800,11 +895,12 @@
         const wx = armPos.x + localZ * sinR;
         const wz = armPos.z + localZ * cosR;
 
-        const vx = Math.max(-4, Math.min(4, (wx - claw.prevPos.x) / safeDt));
-        const vy = Math.max(-4, Math.min(4, (armPos.y - claw.prevPos.y) / safeDt));
-        const vz = Math.max(-4, Math.min(4, (wz - claw.prevPos.z) / safeDt));
+        // 速度上限（2.6）を厳格化し、押し込みによる吹き飛びを防止
+        const vx = Math.max(-2.6, Math.min(2.6, (wx - claw.prevPos.x) / safeDt));
+        const vy = Math.max(-2.6, Math.min(2.6, (armPos.y - claw.prevPos.y) / safeDt));
+        const vz = Math.max(-2.6, Math.min(2.6, (wz - claw.prevPos.z) / safeDt));
         claw.body.velocity.set(vx, vy, vz);
-        claw.body.angularVelocity.set(0, Math.max(-3, Math.min(3, armVel.rot)), 0);
+        claw.body.angularVelocity.set(0, Math.max(-2.5, Math.min(2.5, armVel.rot)), 0);
 
         claw.group.position.set(wx, armPos.y, wz);
         claw.group.rotation.y = armPos.rot;
@@ -815,6 +911,7 @@
       }
     }
 
+    // --- メインループ ---
     let lastTime = performance.now();
     spawnInitialBlocks();
     syncClaws(0.016);
@@ -847,6 +944,7 @@
         buildSpot.color.copy(ledMat.color);
       }
 
+      // 1. 自由移動（ゆっくり＆慣性あり）
       const canControl = (phase === 'AIM_GRAB' || phase === 'AIM_PLACE') && !gameOver;
       const accel = 2.9, rotAccel = 2.6;
 
@@ -874,29 +972,31 @@
       armPos.z = Math.max(-1.6, Math.min(1.6, armPos.z + armVel.z * dt));
       armPos.rot += armVel.rot * dt;
 
+      // フェーズ進行
       if (phase === 'DESCEND') {
         clawSpread = CLAW_OPEN;
-        armPos.y -= 1.85 * dt;
+        armPos.y -= 1.8 * dt;
         if (descStallHit || armPos.y <= 1.03) {
-          armPos.y = Math.max(1.03, armPos.y + (descStallHit ? 0.04 : 0));
+          armPos.y = Math.max(1.03, armPos.y + (descStallHit ? 0.035 : 0));
           spentYen += 100;
           spentText.textContent = `溶かした金額: ¥${spentYen.toLocaleString()}`;
           playCoinSound();
           setPhase('GRAB_CLOSE');
         }
       } else if (phase === 'GRAB_CLOSE') {
+        // 前後両方の爪がブロックに触れたら、強く保持しつつ押し潰さない幅（-0.016）でロック
         if (backTouchedInClose && frontTouchedInClose && pinchLockSpread === null) {
-          pinchLockSpread = Math.max(CLAW_CLOSED, clawSpread - 0.012);
+          pinchLockSpread = Math.max(CLAW_MIN_CLOSED, clawSpread - 0.016);
         }
-        const targetSpread = pinchLockSpread !== null ? pinchLockSpread : CLAW_CLOSED;
+        const targetSpread = pinchLockSpread !== null ? pinchLockSpread : CLAW_MIN_CLOSED;
         if (clawSpread > targetSpread) {
-          clawSpread = Math.max(targetSpread, clawSpread - 0.72 * dt);
+          clawSpread = Math.max(targetSpread, clawSpread - 0.78 * dt);
         }
-        if ((pinchLockSpread !== null && phaseTimer > 0.25) || (clawSpread <= CLAW_CLOSED && phaseTimer > 0.45)) {
+        if ((pinchLockSpread !== null && phaseTimer > 0.25) || (clawSpread <= CLAW_MIN_CLOSED && phaseTimer > 0.48)) {
           setPhase('LIFT');
         }
       } else if (phase === 'LIFT') {
-        armPos.y += 1.85 * dt;
+        armPos.y += 1.8 * dt;
         if (armPos.y >= ARM_TOP_Y) {
           armPos.y = ARM_TOP_Y;
           const lifted = blocks.some(b =>
@@ -930,17 +1030,20 @@
 
       syncClaws(dt);
 
+      // 2. 高精度物理ステップ
       world.step(1 / 120, dt, 10);
 
+      // 3. 異常速度リミッター（吹き飛び完全防止）
       for (const b of blocks) {
         const v = b.body.velocity;
         const speed = v.length();
-        if (speed > 9.0) v.scale(9.0 / speed, v);
+        if (speed > 7.5) v.scale(7.5 / speed, v);
         const av = b.body.angularVelocity;
         const aSpeed = av.length();
-        if (aSpeed > 8.0) av.scale(8.0 / aSpeed, av);
+        if (aSpeed > 6.5) av.scale(6.5 / aSpeed, av);
       }
 
+      // 4. パーティクル更新
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.life -= rawDt;
@@ -958,6 +1061,7 @@
         p.mesh.scale.setScalar(Math.min(1, p.life * 1.5));
       }
 
+      // 5. 厳粛な崩壊判定 ＆ 段判定
       let maxH = 0;
       let placedCount = 0;
 
@@ -992,7 +1096,7 @@
         }
       }
 
-      placedText.textContent = `${placedCount} 本`;
+      placedText.textContent = `建築: ${placedCount} 本`;
 
       const currentTiers = Math.floor(maxH / BLOCK_H);
       if (currentTiers > bestTiers) {
@@ -1023,8 +1127,11 @@
             }
 
             spawnConfetti(BUILD_X, bestTiers * BLOCK_H, 40);
-            const praise = bestTiers >= 8 ? 'GODLIKE!! ⚡' : bestTiers >= 5 ? 'FEVER!! 🔥' : bestTiers >= 3 ? 'AMAZING!! ✨' : 'NICE!!';
-            showPopup(`+${gained}段! ${praise}`);
+            const isNewWR = worldRecordTiers > 0 && bestTiers > worldRecordTiers;
+            const praise = isNewWR
+              ? '👑 NEW WORLD RECORD!!'
+              : bestTiers >= 8 ? 'GODLIKE!! ⚡' : bestTiers >= 5 ? 'FEVER!! 🔥' : bestTiers >= 3 ? 'AMAZING!! ✨' : 'NICE!!';
+            showPopup(isNewWR ? praise : `+${gained}段! ${praise}`);
             playTierUpSound(bestTiers);
           }
         } else {

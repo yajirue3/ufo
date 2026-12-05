@@ -46,7 +46,6 @@
       white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
     }
 
-    /* ドーパミン用ポップアップ文字 */
     #popup-layer {
       position: fixed; inset: 0; pointer-events: none; z-index: 15;
       display: flex; align-items: center; justify-content: center;
@@ -241,7 +240,7 @@
     import * as THREE from 'three';
     import * as CANNON from 'cannon-es';
 
-    // --- ドーパミン重視 Web Audio サウンド ---
+    // --- サウンド ---
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playTone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -261,7 +260,6 @@
       playTone(1318.51, 0.16, 'square', 0.08, 0.07);
     }
 
-    // 段が上がるほど高くなる脳汁ファンファーレ
     function playTierUpSound(tier) {
       const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
       const base = scale[Math.min(tier - 1, scale.length - 1)];
@@ -275,7 +273,7 @@
     const BUILD_X = -2.5, POOL_X = 2.5;
     const ARM_TOP_Y = 5.4;
     const CLAW_OPEN = 0.78;
-    const CLAW_CLOSED = 0.345;
+    const CLAW_CLOSED = 0.345; // 横長ブロックの短辺(0.60)をZ軸（手前・奥）からしっかり挟む
 
     // --- Three.js セットアップ ---
     const scene = new THREE.Scene();
@@ -325,7 +323,7 @@
     dirLight.castShadow = true;
     scene.add(dirLight);
 
-    // --- 軽量3Dパーティクル（ドーパミン花火） ---
+    // --- 3Dパーティクル ---
     const particles = [];
     const partGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
     function spawnConfetti(yPos) {
@@ -436,7 +434,7 @@
     guideDot.rotation.x = -Math.PI / 2;
     scene.add(guideDot);
 
-    // --- ガチ物理アーム＆強化L字爪 ---
+    // --- ガチ物理アーム＆横掴みL字爪（Z軸＝手前・奥から挟み込む） ---
     const rodMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.07, 0.07, 1.0),
       new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.6 })
@@ -448,22 +446,24 @@
     scene.add(rodMesh, headMesh);
 
     function createPhysicalClaw(sideSign) {
+      // sideSign: -1 (奥側) / +1 (手前側)
       const group = new THREE.Group();
       const metal = new THREE.MeshStandardMaterial({ color: 0xeceff1, metalness: 0.45, roughness: 0.35 });
       const tipMat = new THREE.MeshStandardMaterial({ color: 0xffca28, roughness: 0.4 });
 
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.44), metal);
+      // 横幅0.48、厚み0.14の縦バー＆内向きL字フック（横長ジェンガを正面から挟む）
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.92, 0.14), metal);
       bar.position.set(0, -0.46, 0);
       bar.castShadow = true;
-      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.13, 0.44), tipMat);
-      lip.position.set(-sideSign * 0.14, -0.92, 0);
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.28), tipMat);
+      lip.position.set(0, -0.92, -sideSign * 0.14);
       lip.castShadow = true;
       group.add(bar, lip);
       scene.add(group);
 
       const body = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: clawMat });
-      body.addShape(new CANNON.Box(new CANNON.Vec3(0.07, 0.46, 0.22)), new CANNON.Vec3(0, -0.46, 0));
-      body.addShape(new CANNON.Box(new CANNON.Vec3(0.14, 0.065, 0.22)), new CANNON.Vec3(-sideSign * 0.14, -0.92, 0));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(0.24, 0.46, 0.07)), new CANNON.Vec3(0, -0.46, 0));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(0.24, 0.065, 0.14)), new CANNON.Vec3(0, -0.92, -sideSign * 0.14));
       world.addBody(body);
 
       body.addEventListener('collide', (e) => {
@@ -475,12 +475,12 @@
       return { group, body, sideSign, prevPos: new CANNON.Vec3() };
     }
 
-    const clawL = createPhysicalClaw(-1);
-    const clawR = createPhysicalClaw(1);
+    const clawBack = createPhysicalClaw(-1);
+    const clawFront = createPhysicalClaw(1);
 
     function setClawCollision(enabled) {
-      clawL.body.collisionResponse = enabled;
-      clawR.body.collisionResponse = enabled;
+      clawBack.body.collisionResponse = enabled;
+      clawFront.body.collisionResponse = enabled;
     }
 
     // --- ゲーム状態 ---
@@ -531,7 +531,6 @@
         mainBtn.disabled = false;
         mainBtn.textContent = '💥 離す！(ドロップ)';
       } else if (phase === 'DROP') {
-        // 離した瞬間に爪の衝突を無効化し、落下中ブロックの吹き飛びを完全防止
         setClawCollision(false);
         playTone(260, 0.09, 'sawtooth', 0.08);
         stepBar.textContent = 'ドロップ！';
@@ -568,13 +567,14 @@
     }
 
     function spawnInitialBlocks() {
+      // 横向きベースで箱の中に配置（そのまま横掴みでスタートできる）
       const positions = [
-        [-0.7, 0.25, -0.7, 0.1],
-        [ 0.7, 0.25, -0.7, 1.4],
-        [-0.7, 0.25,  0.7, 1.6],
-        [ 0.7, 0.25,  0.7, -0.2],
-        [ 0.0, 0.65, -0.1, 0.0],
-        [ 0.1, 0.65,  0.6, 1.5],
+        [-0.6, 0.22, -0.9,  0.05],
+        [ 0.6, 0.22, -0.2, -0.08],
+        [-0.5, 0.22,  0.5,  0.04],
+        [ 0.5, 0.22,  1.1, -0.05],
+        [ 0.0, 0.62, -0.5,  0.02],
+        [-0.1, 0.62,  0.3, -0.06],
       ];
       for (const [dx, y, dz, r] of positions) {
         createBlock(POOL_X + dx, y, dz, r);
@@ -587,7 +587,7 @@
       if (poolCount >= 18) return;
       playTone(340, 0.08, 'triangle', 0.09);
       for (let i = 0; i < count; i++) {
-        createBlock(POOL_X + 2.45 + i * 0.35, 3.0 + i * 0.45, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 0.3);
+        createBlock(POOL_X + 2.45 + i * 0.35, 3.0 + i * 0.45, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 0.25);
       }
     }
 
@@ -693,7 +693,7 @@
       location.reload();
     };
 
-    // --- アーム＆爪同期 ---
+    // --- アーム＆爪同期（Z軸挟み込みのY軸回転変換） ---
     function syncClaws(dt) {
       const cosR = Math.cos(armPos.rot);
       const sinR = Math.sin(armPos.rot);
@@ -705,10 +705,10 @@
       guideDot.position.set(armPos.x, 0.03, armPos.z);
 
       const safeDt = Math.max(dt, 0.004);
-      for (const claw of [clawL, clawR]) {
-        const localX = claw.sideSign * clawSpread;
-        const wx = armPos.x + localX * cosR;
-        const wz = armPos.z - localX * sinR;
+      for (const claw of [clawBack, clawFront]) {
+        const localZ = claw.sideSign * clawSpread;
+        const wx = armPos.x + localZ * sinR;
+        const wz = armPos.z + localZ * cosR;
 
         claw.body.velocity.set(
           (wx - claw.prevPos.x) / safeDt,
@@ -739,7 +739,6 @@
       const dt = rawDt * slowMo;
       phaseTimer += dt;
 
-      // カメラシェイク減衰
       if (shakePower > 0.005) {
         shakePower *= Math.pow(0.02, rawDt);
         updateCamera();
@@ -748,7 +747,6 @@
         updateCamera();
       }
 
-      // レーザーのパルス演出
       laserMat.opacity = 0.2 + Math.sin(now * 0.006) * 0.08;
 
       // 1. 自由移動（ゆっくり＆慣性あり）
@@ -806,7 +804,6 @@
           setPhase(lifted ? 'AIM_PLACE' : 'RESET');
         }
       } else if (phase === 'DROP') {
-        // 一瞬で爪を大きく開いて少し上へ退避（ブロックを絶対に吹き飛ばさない）
         clawSpread = Math.min(CLAW_OPEN + 0.15, clawSpread + 4.5 * dt);
         armPos.y = Math.min(ARM_TOP_Y + 0.6, armPos.y + 2.5 * dt);
         if (phaseTimer > 0.16) setPhase('RESET');

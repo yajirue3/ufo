@@ -14,8 +14,21 @@
     }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100dvh;
-      overflow: hidden; background: #111318; color: #fff;
+      overflow: hidden; background: #0c0e14; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* フィーバー時の画面枠ネオン発光 */
+    #fever-border {
+      position: fixed; inset: 0; pointer-events: none; z-index: 12;
+      box-shadow: inset 0 0 0 0 rgba(0, 229, 255, 0);
+      transition: box-shadow 0.25s ease-out;
+    }
+    #fever-border.glow {
+      box-shadow: inset 0 0 42px 8px rgba(255, 213, 79, 0.85);
+    }
+    #fever-border.max-fever {
+      box-shadow: inset 0 0 55px 10px rgba(255, 64, 129, 0.9);
     }
 
     #hud {
@@ -24,26 +37,27 @@
       pointer-events: none; z-index: 10; padding-top: 4px;
     }
     .score-card {
-      background: rgba(15, 18, 26, 0.84);
-      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(12, 15, 22, 0.82);
+      border: 1px solid rgba(255,255,255,0.18);
       padding: 6px 12px; border-radius: 10px;
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(8px);
     }
     .stat-big {
-      font-size: 22px; font-weight: 900; color: #ffd54f; line-height: 1.05;
+      font-size: 24px; font-weight: 900; color: #ffd54f; line-height: 1.05;
       transition: transform 0.12s cubic-bezier(0.18, 0.89, 0.32, 1.28);
       display: inline-block;
     }
-    .stat-big.pop { transform: scale(1.45); color: #fff; text-shadow: 0 0 14px #ffd54f; }
+    .stat-big.pop { transform: scale(1.6); color: #fff; text-shadow: 0 0 18px #ffd54f; }
     .stat-sub { font-size: 11px; color: #ff7979; font-weight: 700; margin-top: 2px; }
 
     #step-bar {
-      position: fixed; top: calc(env(safe-area-inset-top, 6px) + 56px); left: 50%;
+      position: fixed; top: calc(env(safe-area-inset-top, 6px) + 58px); left: 50%;
       transform: translateX(-50%);
       background: rgba(0, 229, 255, 0.16); border: 1px solid #00e5ff;
-      color: #e0f7fa; padding: 4px 12px; border-radius: 999px;
+      color: #e0f7fa; padding: 4px 14px; border-radius: 999px;
       font-weight: 800; font-size: 12px; z-index: 10; pointer-events: none;
       white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
     }
 
     #popup-layer {
@@ -51,23 +65,32 @@
       display: flex; align-items: center; justify-content: center;
     }
     .dopamine-pop {
-      position: absolute; top: 34%;
-      font-size: clamp(28px, 8vw, 46px); font-weight: 900; font-style: italic;
-      color: #ffd54f; text-shadow: 0 4px 0 #ff3d57, 0 0 24px rgba(255, 213, 79, 0.9);
-      animation: popUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      position: absolute; top: 32%;
+      font-size: clamp(30px, 9vw, 52px); font-weight: 900; font-style: italic;
+      color: #ffd54f;
+      text-shadow: 0 4px 0 #ff1744, 0 0 28px rgba(255, 213, 79, 1);
+      animation: popUp 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap;
+    }
+    .catch-pop {
+      position: absolute; top: 44%;
+      font-size: clamp(20px, 6vw, 32px); font-weight: 900; font-style: italic;
+      color: #69f0ae;
+      text-shadow: 0 3px 0 #00695c, 0 0 18px rgba(105, 240, 174, 0.9);
+      animation: popUp 0.7s ease-out forwards;
       white-space: nowrap;
     }
     @keyframes popUp {
-      0%   { opacity: 0; transform: scale(0.4) translateY(20px) rotate(-6deg); }
-      20%  { opacity: 1; transform: scale(1.25) translateY(-10px) rotate(3deg); }
-      45%  { opacity: 1; transform: scale(1.0) translateY(-18px) rotate(0deg); }
-      100% { opacity: 0; transform: scale(1.15) translateY(-65px); }
+      0%   { opacity: 0; transform: scale(0.3) translateY(25px) rotate(-8deg); }
+      18%  { opacity: 1; transform: scale(1.3) translateY(-10px) rotate(4deg); }
+      45%  { opacity: 1; transform: scale(1.0) translateY(-20px) rotate(0deg); }
+      100% { opacity: 0; transform: scale(1.2) translateY(-75px); }
     }
 
     #dock {
       position: fixed; bottom: 0; left: 0; right: 0;
       padding: 6px 10px calc(env(safe-area-inset-bottom, 8px) + 8px);
-      background: linear-gradient(to top, rgba(12, 15, 22, 0.96) 75%, rgba(12, 15, 22, 0));
+      background: linear-gradient(to top, rgba(10, 12, 18, 0.96) 75%, rgba(10, 12, 18, 0));
       display: flex; flex-direction: column; gap: 6px;
       align-items: center; z-index: 10;
     }
@@ -76,7 +99,7 @@
     }
     .angle-box {
       flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px;
-      background: rgba(30, 38, 52, 0.9); border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(28, 35, 48, 0.9); border: 1px solid rgba(255,255,255,0.14);
       padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 700; color: #cfd8dc;
       height: 34px;
     }
@@ -126,7 +149,7 @@
       width: 100%; height: 60px; border: none; border-radius: 12px;
       font-size: clamp(14px, 4vw, 17px); font-weight: 900; color: #fff; cursor: pointer;
       background: linear-gradient(135deg, #ff3d57, #ff8f00);
-      box-shadow: 0 4px 14px rgba(255, 61, 87, 0.45);
+      box-shadow: 0 4px 16px rgba(255, 61, 87, 0.5);
       padding: 0 6px; white-space: nowrap;
     }
     #main-btn:active { transform: scale(0.96); }
@@ -134,7 +157,7 @@
 
     #flash {
       position: fixed; inset: 0; background: #fff; opacity: 0;
-      pointer-events: none; z-index: 20; transition: opacity 0.14s;
+      pointer-events: none; z-index: 20; transition: opacity 0.12s;
     }
     #modal {
       position: fixed; inset: 0; background: rgba(0,0,0,0.82);
@@ -166,6 +189,8 @@
   </style>
 </head>
 <body oncontextmenu="return false;">
+  <div id="fever-border"></div>
+
   <div id="hud">
     <div class="score-card">
       <div class="stat-big" id="tier-text">0 段</div>
@@ -240,7 +265,7 @@
     import * as THREE from 'three';
     import * as CANNON from 'cannon-es';
 
-    // --- サウンド ---
+    // --- 極限ドーパミン Web Audio サウンド ---
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playTone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -256,29 +281,64 @@
     }
 
     function playCoinSound() {
-      playTone(987.77, 0.08, 'square', 0.08, 0);
-      playTone(1318.51, 0.16, 'square', 0.08, 0.07);
+      playTone(987.77, 0.08, 'square', 0.07, 0);
+      playTone(1318.51, 0.16, 'square', 0.07, 0.06);
     }
 
+    function playCatchSound() {
+      playTone(659.25, 0.09, 'triangle', 0.14, 0);
+      playTone(987.77, 0.16, 'triangle', 0.16, 0.07);
+    }
+
+    // 重低音ズドン＋上昇アルペジオの脳汁ファンファーレ
     function playTierUpSound(tier) {
+      // サブベース衝撃音
+      playTone(110, 0.22, 'sine', 0.28, 0);
+      playTone(65, 0.28, 'triangle', 0.25, 0.02);
+      // 音階アップ和音
       const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
       const base = scale[Math.min(tier - 1, scale.length - 1)];
       playTone(base, 0.12, 'triangle', 0.18, 0);
-      playTone(base * 1.25, 0.14, 'triangle', 0.18, 0.06);
-      playTone(base * 1.5, 0.28, 'sine', 0.22, 0.12);
+      playTone(base * 1.25, 0.14, 'triangle', 0.18, 0.05);
+      playTone(base * 1.5, 0.18, 'triangle', 0.20, 0.10);
+      playTone(base * 2.0, 0.35, 'sine', 0.24, 0.15);
     }
+
+    // --- プロシージャル・リアル木目テクスチャ生成 (超軽量) ---
+    function createWoodTexture(hueShift = 0) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = `hsl(${31 + hueShift}, 52%, 62%)`;
+      ctx.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 48; i++) {
+        ctx.strokeStyle = `hsla(${25 + hueShift}, 55%, ${36 + (i % 15)}%, ${0.14 + Math.random() * 0.16})`;
+        ctx.lineWidth = 1 + Math.random() * 2.5;
+        ctx.beginPath();
+        const y = (i / 48) * 128;
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(85, y + (Math.random() - 0.5) * 10, 170, y + (Math.random() - 0.5) * 10, 256, y);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const woodTextures = [createWoodTexture(-3), createWoodTexture(0), createWoodTexture(3)];
 
     // --- 定数 ---
     const BLOCK_L = 1.8, BLOCK_H = 0.36, BLOCK_W = 0.6;
     const BUILD_X = -2.5, POOL_X = 2.5;
     const ARM_TOP_Y = 5.4;
     const CLAW_OPEN = 0.78;
-    // 爪バー半幅0.07 + ブロック半幅0.30 = 0.37。めり込んで吹き飛ばないジャスト寸法
-    const CLAW_CLOSED = 0.365;
+    // 縦向きブロック(厚み0.36)もガッチリ掴める最小閉じ幅 (0.07 + 0.18 = 0.25 に対し 0.22まで閉じる)
+    const CLAW_CLOSED = 0.22;
 
-    // --- Three.js セットアップ ---
+    // --- Three.js リアルライティング＆セットアップ ---
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x161b26);
+    scene.background = new THREE.Color(0x0d1017);
+    scene.fog = new THREE.Fog(0x0d1017, 18, 36);
 
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
     let camMode = 'front';
@@ -316,47 +376,71 @@
     renderer.setSize(innerWidth, innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
     document.body.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
-    dirLight.position.set(5, 14, 7);
+    // ゲーセン筐体ライティング
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xfff7ed, 1.4);
+    dirLight.position.set(4, 13, 6);
     dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.left = -7;
+    dirLight.shadow.camera.right = 7;
+    dirLight.shadow.camera.top = 7;
+    dirLight.shadow.camera.bottom = -7;
     scene.add(dirLight);
 
-    // --- 3Dパーティクル ---
+    const buildSpot = new THREE.PointLight(0x00e5ff, 1.5, 10);
+    buildSpot.position.set(BUILD_X, 5.5, 0);
+    scene.add(buildSpot);
+
+    // --- リアル筐体フレーム＆ネオンLEDバー ---
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+    for (const [px, pz] of [[-4.8, -2.3], [4.8, -2.3], [-4.8, 2.3], [4.8, 2.3]]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7.2, 0.18), pillarMat);
+      p.position.set(px, 3.1, pz);
+      scene.add(p);
+    }
+    const topLed = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.12, 0.12), ledMat);
+    topLed.position.set(0, 6.6, -2.3);
+    scene.add(topLed);
+
+    // --- 3Dドーパミンパーティクル ---
     const particles = [];
-    const partGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
-    function spawnConfetti(yPos) {
-      const colors = [0xffd54f, 0x00e5ff, 0xff3d57, 0x69f0ae, 0xea80fc];
-      for (let i = 0; i < 24; i++) {
+    const partGeo = new THREE.BoxGeometry(0.13, 0.13, 0.13);
+    function spawnConfetti(xPos, yPos, count = 36) {
+      const colors = [0xffd54f, 0x00e5ff, 0xff3d57, 0x69f0ae, 0xea80fc, 0xffffff];
+      for (let i = 0; i < count; i++) {
         const mesh = new THREE.Mesh(
           partGeo,
           new THREE.MeshBasicMaterial({ color: colors[i % colors.length] })
         );
-        mesh.position.set(BUILD_X + (Math.random() - 0.5) * 1.6, yPos, (Math.random() - 0.5) * 1.6);
+        mesh.position.set(xPos + (Math.random() - 0.5) * 1.6, yPos, (Math.random() - 0.5) * 1.6);
         scene.add(mesh);
         particles.push({
           mesh,
-          vx: (Math.random() - 0.5) * 7.5,
-          vy: 3.5 + Math.random() * 5.0,
-          vz: (Math.random() - 0.5) * 7.5,
-          life: 0.9 + Math.random() * 0.4
+          vx: (Math.random() - 0.5) * 9.5,
+          vy: 4.0 + Math.random() * 6.5,
+          vz: (Math.random() - 0.5) * 9.5,
+          life: 0.9 + Math.random() * 0.5
         });
       }
     }
 
-    function showDopaminePopup(tiers, gained) {
+    function showPopup(text, cls = 'dopamine-pop') {
       const layer = document.getElementById('popup-layer');
       const el = document.createElement('div');
-      el.className = 'dopamine-pop';
-      const praise = tiers >= 8 ? 'GOD!! ⚡' : tiers >= 5 ? 'FEVER!! 🔥' : tiers >= 3 ? 'GREAT!! ✨' : 'NICE!!';
-      el.textContent = `+${gained}段! ${praise}`;
+      el.className = cls;
+      el.textContent = text;
       layer.appendChild(el);
-      setTimeout(() => el.remove(), 900);
+      setTimeout(() => el.remove(), 920);
     }
 
-    // --- Cannon-es ガチ物理ワールド（押し込み爆発防止チューニング） ---
+    // --- Cannon-es ガチ物理ワールド ---
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.81, 0) });
     world.broadphase = new CANNON.SAPBroadphase(world);
     world.solver.iterations = 20;
@@ -368,27 +452,26 @@
     const chuteMat = new CANNON.Material('chute');
 
     world.addContactMaterial(new CANNON.ContactMaterial(woodMat, woodMat, {
-      friction: 0.45, restitution: 0.02,
-      contactEquationStiffness: 2e6, contactEquationRelaxation: 4
+      friction: 0.46, restitution: 0.02,
+      contactEquationStiffness: 2e6, contactEquationRelaxation = 4
     }));
-    // 爪と木：反発0・マイルド剛性＋高摩擦（押し込んでも爆発しない）
     world.addContactMaterial(new CANNON.ContactMaterial(clawMat, woodMat, {
-      friction: 1.4, restitution: 0.0,
-      contactEquationStiffness: 4e5, contactEquationRelaxation: 5
+      friction: 1.5, restitution: 0.0,
+      contactEquationStiffness: 4.5e5, contactEquationRelaxation: 5
     }));
     world.addContactMaterial(new CANNON.ContactMaterial(chuteMat, woodMat, {
       friction: 0.05, restitution: 0.02
     }));
 
     // --- ステージ構築 ---
-    function addStaticBox(x, y, z, w, h, d, color, rotZ = 0, glass = false, mat = woodMat) {
+    function addStaticBox(x, y, z, w, h, d, color, rotZ = 0, glass = false, mat = woodMat, metalness = 0.2) {
       const geo = new THREE.BoxGeometry(w, h, d);
       const meshMat = glass
         ? new THREE.MeshStandardMaterial({
-            color: 0x80d8ff, transparent: true, opacity: 0.14,
-            roughness: 0.1, depthWrite: false
+            color: 0xa5f3fc, transparent: true, opacity: 0.13,
+            roughness: 0.08, metalness: 0.1, depthWrite: false
           })
-        : new THREE.MeshStandardMaterial({ color, roughness: 0.72 });
+        : new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness });
 
       const mesh = new THREE.Mesh(geo, meshMat);
       mesh.position.set(x, y, z);
@@ -399,7 +482,7 @@
       if (glass) {
         const edges = new THREE.LineSegments(
           new THREE.EdgesGeometry(geo),
-          new THREE.LineBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.45 })
+          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 })
         );
         mesh.add(edges);
       }
@@ -411,8 +494,10 @@
       world.addBody(body);
     }
 
-    addStaticBox(BUILD_X, -0.25, 0, 3.6, 0.5, 3.6, 0x2c3a50);
-    addStaticBox(POOL_X, -0.25, 0, 3.8, 0.5, 3.8, 0x37474f);
+    // 建築エリア台座 (左：高級感のあるダークメタル)
+    addStaticBox(BUILD_X, -0.25, 0, 3.6, 0.5, 3.6, 0x1e293b, 0, false, woodMat, 0.55);
+    // ブロックプール底＆透明アクリル壁 (右)
+    addStaticBox(POOL_X, -0.25, 0, 3.8, 0.5, 3.8, 0x263238, 0, false, woodMat, 0.45);
     addStaticBox(POOL_X - 1.95, 0.65, 0, 0.16, 1.4, 3.8, 0, 0, true);
     addStaticBox(POOL_X + 1.95, 0.50, 0, 0.16, 1.1, 3.8, 0, 0, true);
     addStaticBox(POOL_X, 0.65, -1.95, 3.9, 1.4, 0.16, 0, 0, true);
@@ -431,30 +516,32 @@
 
     const guideDot = new THREE.Mesh(
       new THREE.RingGeometry(0.18, 0.26, 20),
-      new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
     );
     guideDot.rotation.x = -Math.PI / 2;
     scene.add(guideDot);
 
-    // --- ガチ物理アーム＆横掴みL字爪（モーターストール検知付き） ---
+    // --- リアル金属アーム＆横掴みL字爪 ---
     const rodMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.07, 1.0),
-      new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.6 })
+      new THREE.CylinderGeometry(0.07, 0.07, 1.0, 16),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 })
     );
     const headMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.54, 0.26, 0.54),
-      new THREE.MeshStandardMaterial({ color: 0xff3d57 })
+      new THREE.BoxGeometry(0.56, 0.28, 0.56),
+      new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.4, roughness: 0.3 })
     );
+    headMesh.castShadow = true;
     scene.add(rodMesh, headMesh);
 
     let descStallHit = false;
     let backTouchedInClose = false;
     let frontTouchedInClose = false;
+    let pinchLockSpread = null;
 
     function createPhysicalClaw(sideSign) {
       const group = new THREE.Group();
-      const metal = new THREE.MeshStandardMaterial({ color: 0xeceff1, metalness: 0.45, roughness: 0.35 });
-      const tipMat = new THREE.MeshStandardMaterial({ color: 0xffca28, roughness: 0.4 });
+      const metal = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.82, roughness: 0.22 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.35, roughness: 0.4 });
 
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.92, 0.14), metal);
       bar.position.set(0, -0.46, 0);
@@ -476,16 +563,11 @@
         if (!hitBlock) return;
         hitBlock.touchedClaw = true;
 
-        // 下降中に爪先がブロックの上面に当たったら押し込まず停止
         if (phase === 'DESCEND') {
           const n = new CANNON.Vec3();
           e.contact.ni.copy(n);
-          // 接触法線のY成分が大きい＝ブロックの上からぶつかった
-          if (Math.abs(n.y) > 0.65) {
-            descStallHit = true;
-          }
+          if (Math.abs(n.y) > 0.65) descStallHit = true;
         }
-        // 挟み込み中に前後それぞれの爪がブロックに触れたことを記録
         if (phase === 'GRAB_CLOSE') {
           if (sideSign < 0) backTouchedInClose = true;
           else frontTouchedInClose = true;
@@ -518,12 +600,14 @@
     let spentYen = 0;
     let gameOver = false;
     let slowMo = 1.0;
+    let hitStopTimer = 0;
 
     const stepBar = document.getElementById('step-bar');
     const mainBtn = document.getElementById('main-btn');
     const tierText = document.getElementById('tier-text');
     const spentText = document.getElementById('spent-text');
     const placedText = document.getElementById('placed-text');
+    const feverBorder = document.getElementById('fever-border');
 
     function setPhase(next) {
       phase = next;
@@ -542,6 +626,7 @@
       } else if (phase === 'GRAB_CLOSE') {
         backTouchedInClose = false;
         frontTouchedInClose = false;
+        pinchLockSpread = null;
         stepBar.textContent = '挟み込み中...';
         mainBtn.disabled = true;
         mainBtn.textContent = '挟み込み中...';
@@ -567,14 +652,12 @@
       }
     }
 
-    // --- ブロック生成 ---
+    // --- リアル木目ブロック生成 ---
     function createBlock(x, y, z, rotY) {
+      const tex = woodTextures[Math.floor(Math.random() * woodTextures.length)];
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(BLOCK_L, BLOCK_H, BLOCK_W),
-        new THREE.MeshStandardMaterial({
-          color: new THREE.Color().setHSL(0.08 + Math.random() * 0.03, 0.58, 0.54 + Math.random() * 0.08),
-          roughness: 0.72
-        })
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.04 })
       );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -671,7 +754,7 @@
       if (gameOver) return;
       gameOver = true;
       slowMo = 0.22;
-      shakePower = 0.55;
+      shakePower = 0.6;
       playTone(130, 0.25, 'sawtooth', 0.22, 0);
       playTone(85, 0.45, 'sawtooth', 0.25, 0.12);
 
@@ -732,7 +815,6 @@
         const wx = armPos.x + localZ * sinR;
         const wz = armPos.z + localZ * cosR;
 
-        // 爪速度にも上限をかけ、物理的な弾き飛ばしを防止
         const vx = Math.max(-4, Math.min(4, (wx - claw.prevPos.x) / safeDt));
         const vy = Math.max(-4, Math.min(4, (armPos.y - claw.prevPos.y) / safeDt));
         const vz = Math.max(-4, Math.min(4, (wz - claw.prevPos.z) / safeDt));
@@ -758,7 +840,14 @@
       requestAnimationFrame(animate);
       const rawDt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
-      const dt = rawDt * slowMo;
+
+      // ヒットストップ（段更新時の脳汁スロー演出）
+      let timeScale = slowMo;
+      if (hitStopTimer > 0) {
+        hitStopTimer -= rawDt;
+        timeScale = 0.15;
+      }
+      const dt = rawDt * timeScale;
       phaseTimer += dt;
 
       if (shakePower > 0.005) {
@@ -769,7 +858,12 @@
         updateCamera();
       }
 
-      laserMat.opacity = 0.2 + Math.sin(now * 0.006) * 0.08;
+      // LED＆レーザーのフィーバー演出
+      laserMat.opacity = 0.22 + Math.sin(now * 0.007) * 0.09;
+      if (bestTiers >= 5) {
+        ledMat.color.setHSL((now * 0.0008) % 1, 0.95, 0.6);
+        buildSpot.color.copy(ledMat.color);
+      }
 
       // 1. 自由移動（ゆっくり＆慣性あり）
       const canControl = (phase === 'AIM_GRAB' || phase === 'AIM_PLACE') && !gameOver;
@@ -799,11 +893,10 @@
       armPos.z = Math.max(-1.6, Math.min(1.6, armPos.z + armVel.z * dt));
       armPos.rot += armVel.rot * dt;
 
-      // フェーズ進行（押し込みストール制御付き）
+      // フェーズ進行
       if (phase === 'DESCEND') {
         clawSpread = CLAW_OPEN;
         armPos.y -= 1.85 * dt;
-        // ブロック上面に当たったか、床スレスレに達したら押し込まず即停止
         if (descStallHit || armPos.y <= 1.03) {
           armPos.y = Math.max(1.03, armPos.y + (descStallHit ? 0.04 : 0));
           spentYen += 100;
@@ -812,12 +905,15 @@
           setPhase('GRAB_CLOSE');
         }
       } else if (phase === 'GRAB_CLOSE') {
-        // 前後両方の爪がブロックに触れたらそれ以上押し潰さない（トルク限界）
-        const pinched = backTouchedInClose && frontTouchedInClose;
-        if (!pinched) {
-          clawSpread = Math.max(CLAW_CLOSED, clawSpread - 0.65 * dt);
+        // 前後両方の爪がブロックに触れたら、わずかに締め込んで(0.012)ロック→縦向きでも横向きでも落ちない＆爆発しない
+        if (backTouchedInClose && frontTouchedInClose && pinchLockSpread === null) {
+          pinchLockSpread = Math.max(CLAW_CLOSED, clawSpread - 0.012);
         }
-        if ((pinched && phaseTimer > 0.25) || (clawSpread <= CLAW_CLOSED && phaseTimer > 0.45)) {
+        const targetSpread = pinchLockSpread !== null ? pinchLockSpread : CLAW_CLOSED;
+        if (clawSpread > targetSpread) {
+          clawSpread = Math.max(targetSpread, clawSpread - 0.72 * dt);
+        }
+        if ((pinchLockSpread !== null && phaseTimer > 0.25) || (clawSpread <= CLAW_CLOSED && phaseTimer > 0.45)) {
           setPhase('LIFT');
         }
       } else if (phase === 'LIFT') {
@@ -828,7 +924,13 @@
             b.body.position.y > 2.3 &&
             Math.hypot(b.body.position.x - armPos.x, b.body.position.z - armPos.z) < 1.3
           );
-          setPhase(lifted ? 'AIM_PLACE' : 'RESET');
+          if (lifted) {
+            playCatchSound();
+            showPopup('NICE CATCH!!', 'catch-pop');
+            setPhase('AIM_PLACE');
+          } else {
+            setPhase('RESET');
+          }
         }
       } else if (phase === 'DROP') {
         clawSpread = Math.min(CLAW_OPEN + 0.15, clawSpread + 4.5 * dt);
@@ -852,7 +954,7 @@
       // 2. 高精度物理ステップ
       world.step(1 / 120, dt, 10);
 
-      // 3. 異常速度リミッター（万が一のめり込み爆発を100%防ぐ安全弁）
+      // 3. 異常速度リミッター
       for (const b of blocks) {
         const v = b.body.velocity;
         const speed = v.length();
@@ -875,8 +977,8 @@
         p.mesh.position.x += p.vx * rawDt;
         p.mesh.position.y += p.vy * rawDt;
         p.mesh.position.z += p.vz * rawDt;
-        p.mesh.rotation.x += 8 * rawDt;
-        p.mesh.rotation.y += 6 * rawDt;
+        p.mesh.rotation.x += 9 * rawDt;
+        p.mesh.rotation.y += 7 * rawDt;
         p.mesh.scale.setScalar(Math.min(1, p.life * 1.5));
       }
 
@@ -926,14 +1028,29 @@
             bestTiers = currentTiers;
             tierText.textContent = `${bestTiers} 段`;
             tierText.classList.add('pop');
-            setTimeout(() => tierText.classList.remove('pop'), 180);
+            setTimeout(() => tierText.classList.remove('pop'), 200);
+
+            // 極限ドーパミン演出フルコース
+            hitStopTimer = 0.065;
+            shakePower = 0.32;
+            const flash = document.getElementById('flash');
+            flash.style.opacity = '0.28';
+            setTimeout(() => flash.style.opacity = '0', 90);
+
+            feverBorder.className = bestTiers >= 5 ? 'max-fever' : 'glow';
+            setTimeout(() => { if (bestTiers < 5) feverBorder.className = ''; }, 450);
 
             laserMesh.position.y = bestTiers * BLOCK_H;
-            laserMat.color.setHex(bestTiers >= 6 ? 0xff4081 : bestTiers >= 3 ? 0xffd54f : 0x00e5ff);
+            const colorHex = bestTiers >= 6 ? 0xff4081 : bestTiers >= 3 ? 0xffd54f : 0x00e5ff;
+            laserMat.color.setHex(colorHex);
+            if (bestTiers < 5) {
+              ledMat.color.setHex(colorHex);
+              buildSpot.color.setHex(colorHex);
+            }
 
-            shakePower = 0.22;
-            spawnConfetti(bestTiers * BLOCK_H);
-            showDopaminePopup(bestTiers, gained);
+            spawnConfetti(BUILD_X, bestTiers * BLOCK_H, 40);
+            const praise = bestTiers >= 8 ? 'GODLIKE!! ⚡' : bestTiers >= 5 ? 'FEVER!! 🔥' : bestTiers >= 3 ? 'AMAZING!! ✨' : 'NICE!!';
+            showPopup(`+${gained}段! ${praise}`);
             playTierUpSound(bestTiers);
           }
         } else {

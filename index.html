@@ -26,14 +26,19 @@
     .score-card {
       background: rgba(15, 18, 26, 0.84);
       border: 1px solid rgba(255,255,255,0.16);
-      padding: 6px 10px; border-radius: 10px;
+      padding: 6px 12px; border-radius: 10px;
       backdrop-filter: blur(6px);
     }
-    .stat-big { font-size: 20px; font-weight: 900; color: #ffd54f; line-height: 1.05; }
+    .stat-big {
+      font-size: 22px; font-weight: 900; color: #ffd54f; line-height: 1.05;
+      transition: transform 0.12s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      display: inline-block;
+    }
+    .stat-big.pop { transform: scale(1.45); color: #fff; text-shadow: 0 0 14px #ffd54f; }
     .stat-sub { font-size: 11px; color: #ff7979; font-weight: 700; margin-top: 2px; }
 
     #step-bar {
-      position: fixed; top: calc(env(safe-area-inset-top, 6px) + 54px); left: 50%;
+      position: fixed; top: calc(env(safe-area-inset-top, 6px) + 56px); left: 50%;
       transform: translateX(-50%);
       background: rgba(0, 229, 255, 0.16); border: 1px solid #00e5ff;
       color: #e0f7fa; padding: 4px 12px; border-radius: 999px;
@@ -41,7 +46,25 @@
       white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
     }
 
-    /* 下部コントローラー（見切れ防止レスポンシブ設計） */
+    /* ドーパミン用ポップアップ文字 */
+    #popup-layer {
+      position: fixed; inset: 0; pointer-events: none; z-index: 15;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dopamine-pop {
+      position: absolute; top: 34%;
+      font-size: clamp(28px, 8vw, 46px); font-weight: 900; font-style: italic;
+      color: #ffd54f; text-shadow: 0 4px 0 #ff3d57, 0 0 24px rgba(255, 213, 79, 0.9);
+      animation: popUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap;
+    }
+    @keyframes popUp {
+      0%   { opacity: 0; transform: scale(0.4) translateY(20px) rotate(-6deg); }
+      20%  { opacity: 1; transform: scale(1.25) translateY(-10px) rotate(3deg); }
+      45%  { opacity: 1; transform: scale(1.0) translateY(-18px) rotate(0deg); }
+      100% { opacity: 0; transform: scale(1.15) translateY(-65px); }
+    }
+
     #dock {
       position: fixed; bottom: 0; left: 0; right: 0;
       padding: 6px 10px calc(env(safe-area-inset-bottom, 8px) + 8px);
@@ -73,14 +96,11 @@
       display: flex; justify-content: space-between; align-items: center;
       width: 100%; max-width: 480px; gap: 10px;
     }
-
-    /* 左：十字キー（画面幅に応じて自動縮小） */
     .dpad {
       display: grid;
       grid-template-columns: repeat(3, clamp(40px, 12vw, 50px));
       grid-template-rows: repeat(3, clamp(36px, 10.5vw, 44px));
-      gap: 3px;
-      flex-shrink: 0;
+      gap: 3px; flex-shrink: 0;
     }
     .pad-btn {
       border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
@@ -90,7 +110,6 @@
     }
     .pad-btn.active { background: #00b0ff; color: #0b101a; transform: scale(0.93); }
 
-    /* 右：回転＋決定ボタン */
     .right-pad {
       flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;
       max-width: 220px;
@@ -116,7 +135,7 @@
 
     #flash {
       position: fixed; inset: 0; background: #fff; opacity: 0;
-      pointer-events: none; z-index: 20; transition: opacity 0.15s;
+      pointer-events: none; z-index: 20; transition: opacity 0.14s;
     }
     #modal {
       position: fixed; inset: 0; background: rgba(0,0,0,0.82);
@@ -160,6 +179,7 @@
   </div>
 
   <div id="step-bar">自由に移動してブロックを掴め！</div>
+  <div id="popup-layer"></div>
 
   <div id="dock">
     <div class="top-tools">
@@ -221,26 +241,41 @@
     import * as THREE from 'three';
     import * as CANNON from 'cannon-es';
 
-    // --- 効果音 ---
+    // --- ドーパミン重視 Web Audio サウンド ---
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    function beep(freq, dur, type = 'sine', vol = 0.12) {
+    function playTone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
       if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime + delay;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(); osc.stop(audioCtx.currentTime + dur);
+      osc.start(now); osc.stop(now + dur);
     }
 
-    // --- 定数 (ジェンガ黄金比 15:5:3) ---
+    function playCoinSound() {
+      playTone(987.77, 0.08, 'square', 0.08, 0);
+      playTone(1318.51, 0.16, 'square', 0.08, 0.07);
+    }
+
+    // 段が上がるほど高くなる脳汁ファンファーレ
+    function playTierUpSound(tier) {
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+      const base = scale[Math.min(tier - 1, scale.length - 1)];
+      playTone(base, 0.12, 'triangle', 0.18, 0);
+      playTone(base * 1.25, 0.14, 'triangle', 0.18, 0.06);
+      playTone(base * 1.5, 0.28, 'sine', 0.22, 0.12);
+    }
+
+    // --- 定数 ---
     const BLOCK_L = 1.8, BLOCK_H = 0.36, BLOCK_W = 0.6;
     const BUILD_X = -2.5, POOL_X = 2.5;
     const ARM_TOP_Y = 5.4;
     const CLAW_OPEN = 0.78;
-    const CLAW_CLOSED = 0.345; // 爪厚0.14込みで内寸約0.55：ブロック幅0.60をしっかり挟む
+    const CLAW_CLOSED = 0.345;
 
     // --- Three.js セットアップ ---
     const scene = new THREE.Scene();
@@ -249,6 +284,7 @@
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
     let camMode = 'front';
     let camPitchDeg = 45;
+    let shakePower = 0;
 
     function updateCamera() {
       const aspect = innerWidth / innerHeight;
@@ -265,10 +301,13 @@
       const horiz = radius * Math.cos(rad);
       const vert = radius * Math.sin(rad);
 
+      const sx = (Math.random() - 0.5) * shakePower;
+      const sy = (Math.random() - 0.5) * shakePower;
+
       if (camMode === 'front') {
-        camera.position.set(target.x, target.y + vert, target.z + horiz);
+        camera.position.set(target.x + sx, target.y + vert + sy, target.z + horiz);
       } else {
-        camera.position.set(target.x - horiz, target.y + vert, target.z);
+        camera.position.set(target.x - horiz + sx, target.y + vert + sy, target.z);
       }
       camera.lookAt(target);
     }
@@ -286,7 +325,39 @@
     dirLight.castShadow = true;
     scene.add(dirLight);
 
-    // --- Cannon-es ガチ物理ワールド (貫通防止＆高剛性) ---
+    // --- 軽量3Dパーティクル（ドーパミン花火） ---
+    const particles = [];
+    const partGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    function spawnConfetti(yPos) {
+      const colors = [0xffd54f, 0x00e5ff, 0xff3d57, 0x69f0ae, 0xea80fc];
+      for (let i = 0; i < 24; i++) {
+        const mesh = new THREE.Mesh(
+          partGeo,
+          new THREE.MeshBasicMaterial({ color: colors[i % colors.length] })
+        );
+        mesh.position.set(BUILD_X + (Math.random() - 0.5) * 1.6, yPos, (Math.random() - 0.5) * 1.6);
+        scene.add(mesh);
+        particles.push({
+          mesh,
+          vx: (Math.random() - 0.5) * 7.5,
+          vy: 3.5 + Math.random() * 5.0,
+          vz: (Math.random() - 0.5) * 7.5,
+          life: 0.9 + Math.random() * 0.4
+        });
+      }
+    }
+
+    function showDopaminePopup(tiers, gained) {
+      const layer = document.getElementById('popup-layer');
+      const el = document.createElement('div');
+      el.className = 'dopamine-pop';
+      const praise = tiers >= 8 ? 'GOD!! ⚡' : tiers >= 5 ? 'FEVER!! 🔥' : tiers >= 3 ? 'GREAT!! ✨' : 'NICE!!';
+      el.textContent = `+${gained}段! ${praise}`;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+
+    // --- Cannon-es ガチ物理ワールド ---
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.81, 0) });
     world.broadphase = new CANNON.SAPBroadphase(world);
     world.solver.iterations = 24;
@@ -301,7 +372,6 @@
       friction: 0.45, restitution: 0.02,
       contactEquationStiffness: 1e7, contactEquationRelaxation: 3
     }));
-    // 爪と木：強力な摩擦＋高剛性で貫通＆滑落を防止
     world.addContactMaterial(new CANNON.ContactMaterial(clawMat, woodMat, {
       friction: 1.6, restitution: 0.0,
       contactEquationStiffness: 2e7, contactEquationRelaxation: 2.5
@@ -341,30 +411,24 @@
       world.addBody(body);
     }
 
-    // 建築エリア台座 (左)
     addStaticBox(BUILD_X, -0.25, 0, 3.6, 0.5, 3.6, 0x2c3a50);
-    // ブロックプール底＆透明アクリル壁 (右)
     addStaticBox(POOL_X, -0.25, 0, 3.8, 0.5, 3.8, 0x37474f);
     addStaticBox(POOL_X - 1.95, 0.65, 0, 0.16, 1.4, 3.8, 0, 0, true);
     addStaticBox(POOL_X + 1.95, 0.50, 0, 0.16, 1.1, 3.8, 0, 0, true);
     addStaticBox(POOL_X, 0.65, -1.95, 3.9, 1.4, 0.16, 0, 0, true);
     addStaticBox(POOL_X, 0.65, 1.95, 3.9, 1.4, 0.16, 0, 0, true);
 
-    // 供給シュート (低摩擦＋ガイド壁)
     addStaticBox(POOL_X + 2.55, 2.15, 0, 2.3, 0.14, 2.2, 0x1b6b4c, 0.55, true, chuteMat);
     addStaticBox(POOL_X + 2.55, 2.65, -1.15, 2.3, 0.9, 0.12, 0, 0.55, true, chuteMat);
     addStaticBox(POOL_X + 2.55, 2.65,  1.15, 2.3, 0.9, 0.12, 0, 0.55, true, chuteMat);
 
     // リアルタイム高さレーザー
-    const laserMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.6, 3.6),
-      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
-    );
+    const laserMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+    const laserMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), laserMat);
     laserMesh.rotation.x = -Math.PI / 2;
     laserMesh.position.set(BUILD_X, 0.02, 0);
     scene.add(laserMesh);
 
-    // アーム直下の着地ガイド
     const guideDot = new THREE.Mesh(
       new THREE.RingGeometry(0.18, 0.26, 20),
       new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
@@ -372,7 +436,7 @@
     guideDot.rotation.x = -Math.PI / 2;
     scene.add(guideDot);
 
-    // --- ガチ物理アーム＆強化L字爪 (厚みを増して貫通防止) ---
+    // --- ガチ物理アーム＆強化L字爪 ---
     const rodMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.07, 0.07, 1.0),
       new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.6 })
@@ -388,7 +452,6 @@
       const metal = new THREE.MeshStandardMaterial({ color: 0xeceff1, metalness: 0.45, roughness: 0.35 });
       const tipMat = new THREE.MeshStandardMaterial({ color: 0xffca28, roughness: 0.4 });
 
-      // 厚めの縦バー (0.14) と長めのL字フック (0.28) で貫通防止＆強力保持
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.44), metal);
       bar.position.set(0, -0.46, 0);
       bar.castShadow = true;
@@ -404,6 +467,7 @@
       world.addBody(body);
 
       body.addEventListener('collide', (e) => {
+        if (!body.collisionResponse) return;
         const hitBlock = blocks.find(b => b.body === e.body);
         if (hitBlock) hitBlock.touchedClaw = true;
       });
@@ -413,6 +477,11 @@
 
     const clawL = createPhysicalClaw(-1);
     const clawR = createPhysicalClaw(1);
+
+    function setClawCollision(enabled) {
+      clawL.body.collisionResponse = enabled;
+      clawR.body.collisionResponse = enabled;
+    }
 
     // --- ゲーム状態 ---
     const blocks = [];
@@ -440,10 +509,12 @@
       phase = next;
       phaseTimer = 0;
       if (phase === 'AIM_GRAB') {
+        setClawCollision(true);
         stepBar.textContent = '自由に移動・回転してブロックを狙え！';
         mainBtn.disabled = false;
         mainBtn.textContent = '👇 掴む！(¥100)';
       } else if (phase === 'DESCEND') {
+        setClawCollision(true);
         stepBar.textContent = '下降中...';
         mainBtn.disabled = true;
         mainBtn.textContent = '下降中...';
@@ -460,11 +531,15 @@
         mainBtn.disabled = false;
         mainBtn.textContent = '💥 離す！(ドロップ)';
       } else if (phase === 'DROP') {
+        // 離した瞬間に爪の衝突を無効化し、落下中ブロックの吹き飛びを完全防止
+        setClawCollision(false);
+        playTone(260, 0.09, 'sawtooth', 0.08);
         stepBar.textContent = 'ドロップ！';
         mainBtn.disabled = true;
         mainBtn.textContent = 'ドロップ！';
       } else if (phase === 'RESET') {
-        stepBar.textContent = '位置＆角度リセット中...';
+        setClawCollision(false);
+        stepBar.textContent = '高速帰還中...';
         mainBtn.disabled = true;
         mainBtn.textContent = 'リセット中...';
       }
@@ -510,7 +585,7 @@
       if (gameOver) return;
       const poolCount = blocks.filter(b => !b.grabbedOnce).length;
       if (poolCount >= 18) return;
-      beep(320, 0.08, 'triangle', 0.08);
+      playTone(340, 0.08, 'triangle', 0.09);
       for (let i = 0; i < count; i++) {
         createBlock(POOL_X + 2.45 + i * 0.35, 3.0 + i * 0.45, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 0.3);
       }
@@ -573,11 +648,13 @@
     async function triggerGameOver() {
       if (gameOver) return;
       gameOver = true;
-      slowMo = 0.25;
-      beep(110, 0.45, 'sawtooth', 0.2);
+      slowMo = 0.22;
+      shakePower = 0.55;
+      playTone(130, 0.25, 'sawtooth', 0.22, 0);
+      playTone(85, 0.45, 'sawtooth', 0.25, 0.12);
 
       const flash = document.getElementById('flash');
-      flash.style.opacity = '0.7';
+      flash.style.opacity = '0.75';
       setTimeout(() => flash.style.opacity = '0', 160);
 
       document.getElementById('res-tiers').textContent = `最高到達: ${bestTiers} 段`;
@@ -616,7 +693,7 @@
       location.reload();
     };
 
-    // --- アーム＆爪同期 (速度を正しく物理エンジンへ渡し貫通＆滑り防止) ---
+    // --- アーム＆爪同期 ---
     function syncClaws(dt) {
       const cosR = Math.cos(armPos.rot);
       const sinR = Math.sin(armPos.rot);
@@ -633,7 +710,6 @@
         const wx = armPos.x + localX * cosR;
         const wz = armPos.z - localX * sinR;
 
-        // 前フレームとの差分から実際の速度をセット（これがCannon-esの貫通防止＆摩擦の要）
         claw.body.velocity.set(
           (wx - claw.prevPos.x) / safeDt,
           (armPos.y - claw.prevPos.y) / safeDt,
@@ -663,7 +739,19 @@
       const dt = rawDt * slowMo;
       phaseTimer += dt;
 
-      // 1. 自由移動（ゆっくり加速＆スーッと滑る慣性を復活！）
+      // カメラシェイク減衰
+      if (shakePower > 0.005) {
+        shakePower *= Math.pow(0.02, rawDt);
+        updateCamera();
+      } else if (shakePower > 0) {
+        shakePower = 0;
+        updateCamera();
+      }
+
+      // レーザーのパルス演出
+      laserMat.opacity = 0.2 + Math.sin(now * 0.006) * 0.08;
+
+      // 1. 自由移動（ゆっくり＆慣性あり）
       const canControl = (phase === 'AIM_GRAB' || phase === 'AIM_PLACE') && !gameOver;
       const accel = 2.9, rotAccel = 2.6;
 
@@ -683,7 +771,6 @@
         armVel.rot += inRot * rotAccel * dt;
       }
 
-      // 気持ちいい慣性減衰（離してもスーッと滑る）
       armVel.x *= Math.pow(0.32, dt);
       armVel.z *= Math.pow(0.32, dt);
       armVel.rot *= Math.pow(0.28, dt);
@@ -700,11 +787,10 @@
           armPos.y = 1.03;
           spentYen += 100;
           spentText.textContent = `溶かした金額: ¥${spentYen.toLocaleString()}`;
-          beep(880, 0.08, 'square', 0.07);
+          playCoinSound();
           setPhase('GRAB_CLOSE');
         }
       } else if (phase === 'GRAB_CLOSE') {
-        // ゆっくり確実に挟み込む
         clawSpread = Math.max(CLAW_CLOSED, clawSpread - 0.72 * dt);
         if (clawSpread <= CLAW_CLOSED && phaseTimer > 0.5) {
           setPhase('LIFT');
@@ -720,15 +806,16 @@
           setPhase(lifted ? 'AIM_PLACE' : 'RESET');
         }
       } else if (phase === 'DROP') {
-        clawSpread = Math.min(CLAW_OPEN, clawSpread + 2.8 * dt);
-        if (phaseTimer === dt) beep(240, 0.1, 'sawtooth', 0.08);
-        if (phaseTimer > 0.25) setPhase('RESET');
+        // 一瞬で爪を大きく開いて少し上へ退避（ブロックを絶対に吹き飛ばさない）
+        clawSpread = Math.min(CLAW_OPEN + 0.15, clawSpread + 4.5 * dt);
+        armPos.y = Math.min(ARM_TOP_Y + 0.6, armPos.y + 2.5 * dt);
+        if (phaseTimer > 0.16) setPhase('RESET');
       } else if (phase === 'RESET') {
         clawSpread = CLAW_OPEN;
         armVel.x = 0; armVel.z = 0; armVel.rot = 0;
-        armPos.x += (POOL_X - armPos.x) * Math.min(1, 8 * dt);
-        armPos.z += (0 - armPos.z) * Math.min(1, 8 * dt);
-        armPos.y += (ARM_TOP_Y - armPos.y) * Math.min(1, 8 * dt);
+        armPos.x += (POOL_X - armPos.x) * Math.min(1, 8.5 * dt);
+        armPos.z += (0 - armPos.z) * Math.min(1, 8.5 * dt);
+        armPos.y += (ARM_TOP_Y - armPos.y) * Math.min(1, 8.5 * dt);
         armPos.rot += (0 - armPos.rot) * Math.min(1, 10 * dt);
         if (Math.hypot(armPos.x - POOL_X, armPos.z) < 0.06 && Math.abs(armPos.rot) < 0.03) {
           armPos.rot = 0;
@@ -741,7 +828,25 @@
       // 2. 高精度物理ステップ
       world.step(1 / 120, dt, 10);
 
-      // 3. 厳粛な崩壊判定 ＆ 段判定
+      // 3. パーティクル更新
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= rawDt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+          continue;
+        }
+        p.vy -= 12 * rawDt;
+        p.mesh.position.x += p.vx * rawDt;
+        p.mesh.position.y += p.vy * rawDt;
+        p.mesh.position.z += p.vz * rawDt;
+        p.mesh.rotation.x += 8 * rawDt;
+        p.mesh.rotation.y += 6 * rawDt;
+        p.mesh.scale.setScalar(Math.min(1, p.life * 1.5));
+      }
+
+      // 4. 厳粛な崩壊判定 ＆ 段判定
       let maxH = 0;
       let placedCount = 0;
 
@@ -783,10 +888,19 @@
         if (currentTiers === candidateTiers) {
           candidateTimer += rawDt;
           if (candidateTimer >= 0.2) {
+            const gained = currentTiers - bestTiers;
             bestTiers = currentTiers;
             tierText.textContent = `${bestTiers} 段`;
+            tierText.classList.add('pop');
+            setTimeout(() => tierText.classList.remove('pop'), 180);
+
             laserMesh.position.y = bestTiers * BLOCK_H;
-            beep(1046, 0.12, 'triangle', 0.15);
+            laserMat.color.setHex(bestTiers >= 6 ? 0xff4081 : bestTiers >= 3 ? 0xffd54f : 0x00e5ff);
+
+            shakePower = 0.22;
+            spawnConfetti(bestTiers * BLOCK_H);
+            showDopaminePopup(bestTiers, gained);
+            playTierUpSound(bestTiers);
           }
         } else {
           candidateTiers = currentTiers;

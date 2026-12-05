@@ -13,97 +13,103 @@
       touch-action: none;
     }
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
+      margin: 0; padding: 0; width: 100%; height: 100dvh;
       overflow: hidden; background: #111318; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     #hud {
-      position: fixed; top: env(safe-area-inset-top, 8px); left: 10px; right: 10px;
+      position: fixed; top: env(safe-area-inset-top, 6px); left: 8px; right: 8px;
       display: flex; justify-content: space-between; align-items: flex-start;
       pointer-events: none; z-index: 10; padding-top: 4px;
     }
     .score-card {
       background: rgba(15, 18, 26, 0.84);
       border: 1px solid rgba(255,255,255,0.16);
-      padding: 6px 12px; border-radius: 12px;
+      padding: 6px 10px; border-radius: 10px;
       backdrop-filter: blur(6px);
     }
-    .stat-big { font-size: 22px; font-weight: 900; color: #ffd54f; line-height: 1.05; }
+    .stat-big { font-size: 20px; font-weight: 900; color: #ffd54f; line-height: 1.05; }
     .stat-sub { font-size: 11px; color: #ff7979; font-weight: 700; margin-top: 2px; }
 
     #step-bar {
-      position: fixed; top: calc(env(safe-area-inset-top, 8px) + 58px); left: 50%;
+      position: fixed; top: calc(env(safe-area-inset-top, 6px) + 54px); left: 50%;
       transform: translateX(-50%);
       background: rgba(0, 229, 255, 0.16); border: 1px solid #00e5ff;
-      color: #e0f7fa; padding: 4px 14px; border-radius: 999px;
+      color: #e0f7fa; padding: 4px 12px; border-radius: 999px;
       font-weight: 800; font-size: 12px; z-index: 10; pointer-events: none;
-      white-space: nowrap;
+      white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
     }
 
-    /* 下部コントローラー（ゲームパッド風） */
+    /* 下部コントローラー（見切れ防止レスポンシブ設計） */
     #dock {
       position: fixed; bottom: 0; left: 0; right: 0;
-      padding: 8px 12px calc(env(safe-area-inset-bottom, 10px) + 10px);
-      background: linear-gradient(to top, rgba(12, 15, 22, 0.96) 72%, rgba(12, 15, 22, 0));
-      display: flex; flex-direction: column; gap: 8px;
+      padding: 6px 10px calc(env(safe-area-inset-bottom, 8px) + 8px);
+      background: linear-gradient(to top, rgba(12, 15, 22, 0.96) 75%, rgba(12, 15, 22, 0));
+      display: flex; flex-direction: column; gap: 6px;
       align-items: center; z-index: 10;
     }
     .top-tools {
-      display: flex; gap: 8px; width: 100%; max-width: 520px; align-items: center;
+      display: flex; gap: 6px; width: 100%; max-width: 480px; align-items: center;
     }
     .angle-box {
-      flex: 1.4; display: flex; align-items: center; gap: 6px;
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px;
       background: rgba(30, 38, 52, 0.9); border: 1px solid rgba(255,255,255,0.14);
-      padding: 4px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; color: #cfd8dc;
-      height: 38px;
+      padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 700; color: #cfd8dc;
+      height: 34px;
     }
     #pitch-slider {
-      flex: 1; accent-color: #00e5ff; cursor: pointer; touch-action: pan-x;
+      flex: 1; min-width: 40px; accent-color: #00e5ff; cursor: pointer; touch-action: pan-x;
     }
     .tool-btn {
-      height: 38px; padding: 0 10px; border-radius: 10px; font-size: 12px; font-weight: 800;
+      height: 34px; padding: 0 9px; border-radius: 10px; font-size: 11px; font-weight: 800;
       border: 1px solid rgba(255,255,255,0.18); background: #263042; color: #fff;
-      cursor: pointer; white-space: nowrap;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
     .tool-btn.supply { background: #1b6b4c; border-color: #2ecc71; }
     .tool-btn:active { transform: scale(0.95); }
 
     .gamepad {
       display: flex; justify-content: space-between; align-items: center;
-      width: 100%; max-width: 520px; gap: 12px;
+      width: 100%; max-width: 480px; gap: 10px;
     }
 
-    /* 左：十字キー */
+    /* 左：十字キー（画面幅に応じて自動縮小） */
     .dpad {
       display: grid;
-      grid-template-columns: 52px 52px 52px;
-      grid-template-rows: 46px 46px 46px;
-      gap: 4px;
+      grid-template-columns: repeat(3, clamp(40px, 12vw, 50px));
+      grid-template-rows: repeat(3, clamp(36px, 10.5vw, 44px));
+      gap: 3px;
+      flex-shrink: 0;
     }
     .pad-btn {
-      border: 1px solid rgba(255,255,255,0.2); border-radius: 12px;
-      background: #273246; color: #fff; font-size: 20px; font-weight: 900;
+      border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+      background: #273246; color: #fff; font-size: 18px; font-weight: 900;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
+      padding: 0;
     }
-    .pad-btn.active { background: #00b0ff; color: #0b101a; transform: scale(0.94); }
+    .pad-btn.active { background: #00b0ff; color: #0b101a; transform: scale(0.93); }
 
     /* 右：回転＋決定ボタン */
     .right-pad {
-      flex: 1; display: flex; flex-direction: column; gap: 8px; max-width: 240px;
+      flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;
+      max-width: 220px;
     }
-    .rot-row { display: flex; gap: 8px; }
+    .rot-row { display: flex; gap: 6px; width: 100%; }
     .rot-btn {
-      flex: 1; height: 48px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
-      background: #313d55; color: #fff; font-size: 15px; font-weight: 900; cursor: pointer;
+      flex: 1; min-width: 0; height: 42px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: #313d55; color: #fff; font-size: 18px; font-weight: 900;
+      cursor: pointer; padding: 0;
     }
-    .rot-btn.active { background: #ffd54f; color: #111; transform: scale(0.95); }
+    .rot-btn.active { background: #ffd54f; color: #111; transform: scale(0.94); }
 
     #main-btn {
-      width: 100%; height: 68px; border: none; border-radius: 14px;
-      font-size: 18px; font-weight: 900; color: #fff; cursor: pointer;
+      width: 100%; height: 60px; border: none; border-radius: 12px;
+      font-size: clamp(14px, 4vw, 17px); font-weight: 900; color: #fff; cursor: pointer;
       background: linear-gradient(135deg, #ff3d57, #ff8f00);
-      box-shadow: 0 4px 16px rgba(255, 61, 87, 0.45);
+      box-shadow: 0 4px 14px rgba(255, 61, 87, 0.45);
+      padding: 0 6px; white-space: nowrap;
     }
     #main-btn:active { transform: scale(0.96); }
     #main-btn:disabled { opacity: 0.4; background: #374151; box-shadow: none; }
@@ -119,22 +125,22 @@
     }
     #modal-box {
       background: #1a1f2b; border: 2px solid #ff3d57; border-radius: 18px;
-      padding: 20px; width: 100%; max-width: 380px; text-align: center;
+      padding: 18px; width: 100%; max-width: 360px; text-align: center;
     }
-    #modal-box h2 { margin: 0 0 8px; color: #ff5252; font-size: 26px; }
-    .result-row { font-size: 18px; font-weight: 800; margin: 6px 0; }
+    #modal-box h2 { margin: 0 0 8px; color: #ff5252; font-size: 24px; }
+    .result-row { font-size: 17px; font-weight: 800; margin: 5px 0; }
     #name-input {
-      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #444;
-      background: #0f131a; color: #fff; font-size: 16px; margin: 10px 0;
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #444;
+      background: #0f131a; color: #fff; font-size: 15px; margin: 10px 0;
       user-select: text; -webkit-user-select: text; touch-action: auto;
     }
     #retry-btn {
-      width: 100%; height: 54px; border: none; border-radius: 12px;
-      font-size: 18px; font-weight: 900; color: #fff; background: #00c853; margin-top: 6px;
+      width: 100%; height: 50px; border: none; border-radius: 12px;
+      font-size: 17px; font-weight: 900; color: #fff; background: #00c853; margin-top: 6px;
       cursor: pointer;
     }
     #ranking-list {
-      margin-top: 12px; text-align: left; max-height: 150px; overflow-y: auto;
+      margin-top: 12px; text-align: left; max-height: 140px; overflow-y: auto;
       font-size: 13px; background: #11151e; padding: 10px; border-radius: 10px;
       touch-action: pan-y;
     }
@@ -148,8 +154,8 @@
       <div class="stat-sub" id="spent-text">溶かした金額: ¥0</div>
     </div>
     <div class="score-card" style="text-align:right;">
-      <div style="font-size:11px; color:#90a4ae;">建築ブロック</div>
-      <div style="font-size:17px; font-weight:900; color:#80d8ff;" id="placed-text">0 本</div>
+      <div style="font-size:10px; color:#90a4ae;">建築ブロック</div>
+      <div style="font-size:16px; font-weight:900; color:#80d8ff;" id="placed-text">0 本</div>
     </div>
   </div>
 
@@ -160,7 +166,7 @@
       <div class="angle-box">
         <span>📐</span>
         <input id="pitch-slider" type="range" min="15" max="75" value="45" step="1" />
-        <span id="pitch-val" style="min-width:28px; text-align:right;">45°</span>
+        <span id="pitch-val" style="min-width:26px; text-align:right;">45°</span>
       </div>
       <button class="tool-btn" id="cam-btn">📷 正面</button>
       <button class="tool-btn supply" id="supply-btn">📦 補充</button>
@@ -181,8 +187,8 @@
 
       <div class="right-pad">
         <div class="rot-row">
-          <button class="rot-btn" data-key="rotL">↺ 左回転</button>
-          <button class="rot-btn" data-key="rotR">右回転 ↻</button>
+          <button class="rot-btn" data-key="rotL">↺</button>
+          <button class="rot-btn" data-key="rotR">↻</button>
         </div>
         <button id="main-btn">👇 掴む！(¥100)</button>
       </div>
@@ -233,8 +239,8 @@
     const BLOCK_L = 1.8, BLOCK_H = 0.36, BLOCK_W = 0.6;
     const BUILD_X = -2.5, POOL_X = 2.5;
     const ARM_TOP_Y = 5.4;
-    const CLAW_OPEN = 0.72;
-    const CLAW_CLOSED = 0.345; // ブロック幅0.60にピッタリ挟み込む内幅
+    const CLAW_OPEN = 0.78;
+    const CLAW_CLOSED = 0.345; // 爪厚0.14込みで内寸約0.55：ブロック幅0.60をしっかり挟む
 
     // --- Three.js セットアップ ---
     const scene = new THREE.Scene();
@@ -249,12 +255,12 @@
       const isPortrait = aspect < 1.0;
       const rad = THREE.MathUtils.degToRad(camPitchDeg);
       const radius = camMode === 'front'
-        ? (isPortrait ? Math.min(20, 11.4 / aspect) : 12.2)
-        : (isPortrait ? 13.5 : 10.5);
+        ? (isPortrait ? Math.min(21, 11.8 / aspect) : 12.2)
+        : (isPortrait ? 14.0 : 10.5);
 
       const target = camMode === 'front'
-        ? new THREE.Vector3(0, 1.0, 0)
-        : new THREE.Vector3(BUILD_X, 1.2, 0);
+        ? new THREE.Vector3(0, 0.8, 0)
+        : new THREE.Vector3(BUILD_X, 1.0, 0);
 
       const horiz = radius * Math.cos(rad);
       const vert = radius * Math.sin(rad);
@@ -280,26 +286,28 @@
     dirLight.castShadow = true;
     scene.add(dirLight);
 
-    // --- Cannon-es ガチ物理ワールド (摩擦係数を再チューニング) ---
+    // --- Cannon-es ガチ物理ワールド (貫通防止＆高剛性) ---
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.81, 0) });
     world.broadphase = new CANNON.SAPBroadphase(world);
-    world.solver.iterations = 20;
+    world.solver.iterations = 24;
+    world.defaultContactMaterial.contactEquationStiffness = 1e7;
+    world.defaultContactMaterial.contactEquationRelaxation = 3;
 
     const woodMat = new CANNON.Material('wood');
     const clawMat = new CANNON.Material('claw');
     const chuteMat = new CANNON.Material('chute');
 
-    // 木同士：現実のジェンガ準拠（0.45）
     world.addContactMaterial(new CANNON.ContactMaterial(woodMat, woodMat, {
-      friction: 0.45, restitution: 0.03
+      friction: 0.45, restitution: 0.02,
+      contactEquationStiffness: 1e7, contactEquationRelaxation: 3
     }));
-    // 爪と木：ちゃんと挟めば滑らず持ち上がる高摩擦（1.20）
+    // 爪と木：強力な摩擦＋高剛性で貫通＆滑落を防止
     world.addContactMaterial(new CANNON.ContactMaterial(clawMat, woodMat, {
-      friction: 1.20, restitution: 0.0
+      friction: 1.6, restitution: 0.0,
+      contactEquationStiffness: 2e7, contactEquationRelaxation: 2.5
     }));
-    // 補充シュートと木：引っかからず確実に滑り落ちる超低摩擦（0.06）
     world.addContactMaterial(new CANNON.ContactMaterial(chuteMat, woodMat, {
-      friction: 0.06, restitution: 0.02
+      friction: 0.05, restitution: 0.02
     }));
 
     // --- ステージ構築 ---
@@ -337,15 +345,15 @@
     addStaticBox(BUILD_X, -0.25, 0, 3.6, 0.5, 3.6, 0x2c3a50);
     // ブロックプール底＆透明アクリル壁 (右)
     addStaticBox(POOL_X, -0.25, 0, 3.8, 0.5, 3.8, 0x37474f);
-    addStaticBox(POOL_X - 1.95, 0.65, 0, 0.12, 1.4, 3.8, 0, 0, true);
-    addStaticBox(POOL_X + 1.95, 0.50, 0, 0.12, 1.1, 3.8, 0, 0, true); // 右壁はシュート受け入れ用にやや低く
-    addStaticBox(POOL_X, 0.65, -1.95, 3.9, 1.4, 0.12, 0, 0, true);
-    addStaticBox(POOL_X, 0.65, 1.95, 3.9, 1.4, 0.12, 0, 0, true);
+    addStaticBox(POOL_X - 1.95, 0.65, 0, 0.16, 1.4, 3.8, 0, 0, true);
+    addStaticBox(POOL_X + 1.95, 0.50, 0, 0.16, 1.1, 3.8, 0, 0, true);
+    addStaticBox(POOL_X, 0.65, -1.95, 3.9, 1.4, 0.16, 0, 0, true);
+    addStaticBox(POOL_X, 0.65, 1.95, 3.9, 1.4, 0.16, 0, 0, true);
 
-    // 右からの供給シュート (低摩擦滑り台＋両側ガイド壁)
-    addStaticBox(POOL_X + 2.55, 2.15, 0, 2.3, 0.12, 2.2, 0x1b6b4c, 0.55, true, chuteMat);
-    addStaticBox(POOL_X + 2.55, 2.65, -1.15, 2.3, 0.9, 0.1, 0, 0.55, true, chuteMat);
-    addStaticBox(POOL_X + 2.55, 2.65,  1.15, 2.3, 0.9, 0.1, 0, 0.55, true, chuteMat);
+    // 供給シュート (低摩擦＋ガイド壁)
+    addStaticBox(POOL_X + 2.55, 2.15, 0, 2.3, 0.14, 2.2, 0x1b6b4c, 0.55, true, chuteMat);
+    addStaticBox(POOL_X + 2.55, 2.65, -1.15, 2.3, 0.9, 0.12, 0, 0.55, true, chuteMat);
+    addStaticBox(POOL_X + 2.55, 2.65,  1.15, 2.3, 0.9, 0.12, 0, 0.55, true, chuteMat);
 
     // リアルタイム高さレーザー
     const laserMesh = new THREE.Mesh(
@@ -356,7 +364,7 @@
     laserMesh.position.set(BUILD_X, 0.02, 0);
     scene.add(laserMesh);
 
-    // アーム直下の着地ガイド（影のように真下が見える）
+    // アーム直下の着地ガイド
     const guideDot = new THREE.Mesh(
       new THREE.RingGeometry(0.18, 0.26, 20),
       new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
@@ -364,7 +372,7 @@
     guideDot.rotation.x = -Math.PI / 2;
     scene.add(guideDot);
 
-    // --- ガチ物理アーム＆L字爪 ---
+    // --- ガチ物理アーム＆強化L字爪 (厚みを増して貫通防止) ---
     const rodMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.07, 0.07, 1.0),
       new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.6 })
@@ -380,18 +388,19 @@
       const metal = new THREE.MeshStandardMaterial({ color: 0xeceff1, metalness: 0.45, roughness: 0.35 });
       const tipMat = new THREE.MeshStandardMaterial({ color: 0xffca28, roughness: 0.4 });
 
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.92, 0.36), metal);
+      // 厚めの縦バー (0.14) と長めのL字フック (0.28) で貫通防止＆強力保持
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.44), metal);
       bar.position.set(0, -0.46, 0);
       bar.castShadow = true;
-      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.36), tipMat);
-      lip.position.set(-sideSign * 0.11, -0.92, 0);
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.13, 0.44), tipMat);
+      lip.position.set(-sideSign * 0.14, -0.92, 0);
       lip.castShadow = true;
       group.add(bar, lip);
       scene.add(group);
 
       const body = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: clawMat });
-      body.addShape(new CANNON.Box(new CANNON.Vec3(0.045, 0.46, 0.18)), new CANNON.Vec3(0, -0.46, 0));
-      body.addShape(new CANNON.Box(new CANNON.Vec3(0.11, 0.045, 0.18)), new CANNON.Vec3(-sideSign * 0.11, -0.92, 0));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(0.07, 0.46, 0.22)), new CANNON.Vec3(0, -0.46, 0));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(0.14, 0.065, 0.22)), new CANNON.Vec3(-sideSign * 0.14, -0.92, 0));
       world.addBody(body);
 
       body.addEventListener('collide', (e) => {
@@ -399,7 +408,7 @@
         if (hitBlock) hitBlock.touchedClaw = true;
       });
 
-      return { group, body, sideSign };
+      return { group, body, sideSign, prevPos: new CANNON.Vec3() };
     }
 
     const clawL = createPhysicalClaw(-1);
@@ -412,7 +421,6 @@
     let armVel = { x: 0, z: 0, rot: 0 };
     let clawSpread = CLAW_OPEN;
 
-    // 自由操作フェーズ: AIM_GRAB -> DESCEND -> GRAB_CLOSE -> LIFT -> AIM_PLACE -> DROP -> RESET
     let phase = 'AIM_GRAB';
     let phaseTimer = 0;
     let bestTiers = 0;
@@ -462,7 +470,7 @@
       }
     }
 
-    // --- ブロック生成 (初期は箱の中へ直接、補充は右シュートから滑り落とす) ---
+    // --- ブロック生成 ---
     function createBlock(x, y, z, rotY) {
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(BLOCK_L, BLOCK_H, BLOCK_W),
@@ -475,7 +483,7 @@
       mesh.receiveShadow = true;
       scene.add(mesh);
 
-      const body = new CANNON.Body({ mass: 0.55, material: woodMat, linearDamping: 0.08, angularDamping: 0.14 });
+      const body = new CANNON.Body({ mass: 0.5, material: woodMat, linearDamping: 0.08, angularDamping: 0.15 });
       body.addShape(new CANNON.Box(new CANNON.Vec3(BLOCK_L/2, BLOCK_H/2, BLOCK_W/2)));
       body.position.set(x, y, z);
       body.quaternion.setFromEuler(0, rotY, 0);
@@ -485,7 +493,6 @@
     }
 
     function spawnInitialBlocks() {
-      // ゲーム開始時：箱（プール）の底に6本しっかり配置
       const positions = [
         [-0.7, 0.25, -0.7, 0.1],
         [ 0.7, 0.25, -0.7, 1.4],
@@ -505,12 +512,11 @@
       if (poolCount >= 18) return;
       beep(320, 0.08, 'triangle', 0.08);
       for (let i = 0; i < count; i++) {
-        // シュート上部から滑り落とす
         createBlock(POOL_X + 2.45 + i * 0.35, 3.0 + i * 0.45, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 0.3);
       }
     }
 
-    // --- 入力バインド (スマホ・PC両対応) ---
+    // --- 入力バインド ---
     document.querySelectorAll('[data-key]').forEach((btn) => {
       const key = btn.dataset.key;
       const on = (e) => { e.preventDefault(); input[key] = true; btn.classList.add('active'); };
@@ -610,8 +616,8 @@
       location.reload();
     };
 
-    // --- アーム＆爪同期 ---
-    function syncClaws() {
+    // --- アーム＆爪同期 (速度を正しく物理エンジンへ渡し貫通＆滑り防止) ---
+    function syncClaws(dt) {
       const cosR = Math.cos(armPos.rot);
       const sinR = Math.sin(armPos.rot);
 
@@ -621,21 +627,33 @@
       rodMesh.scale.y = Math.max(0.1, 8 - armPos.y);
       guideDot.position.set(armPos.x, 0.03, armPos.z);
 
+      const safeDt = Math.max(dt, 0.004);
       for (const claw of [clawL, clawR]) {
         const localX = claw.sideSign * clawSpread;
         const wx = armPos.x + localX * cosR;
         const wz = armPos.z - localX * sinR;
 
+        // 前フレームとの差分から実際の速度をセット（これがCannon-esの貫通防止＆摩擦の要）
+        claw.body.velocity.set(
+          (wx - claw.prevPos.x) / safeDt,
+          (armPos.y - claw.prevPos.y) / safeDt,
+          (wz - claw.prevPos.z) / safeDt
+        );
+        claw.body.angularVelocity.set(0, armVel.rot, 0);
+
         claw.group.position.set(wx, armPos.y, wz);
         claw.group.rotation.y = armPos.rot;
         claw.body.position.set(wx, armPos.y, wz);
         claw.body.quaternion.setFromEuler(0, armPos.rot, 0);
+
+        claw.prevPos.set(wx, armPos.y, wz);
       }
     }
 
     // --- メインループ ---
     let lastTime = performance.now();
     spawnInitialBlocks();
+    syncClaws(0.016);
     setPhase('AIM_GRAB');
 
     function animate(now) {
@@ -645,19 +663,18 @@
       const dt = rawDt * slowMo;
       phaseTimer += dt;
 
-      // 1. 自由移動（ゆっくり＆慣性あり、カメラ向きに合わせて直感操作）
+      // 1. 自由移動（ゆっくり加速＆スーッと滑る慣性を復活！）
       const canControl = (phase === 'AIM_GRAB' || phase === 'AIM_PLACE') && !gameOver;
-      const accel = 4.6, rotAccel = 3.8;
+      const accel = 2.9, rotAccel = 2.6;
 
       if (canControl) {
         const inLR = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-        const inUD = (input.down ? 1 : 0) - (input.up ? 1 : 0); // down=手前, up=奥
+        const inUD = (input.down ? 1 : 0) - (input.up ? 1 : 0);
 
         if (camMode === 'front') {
           armVel.x += inLR * accel * dt;
           armVel.z += inUD * accel * dt;
         } else {
-          // 真横視点 (-X側から見ている) での直感的な方向変換
           armVel.x += (-inUD) * accel * dt;
           armVel.z += inLR * accel * dt;
         }
@@ -666,10 +683,10 @@
         armVel.rot += inRot * rotAccel * dt;
       }
 
-      // 慣性減衰
-      armVel.x *= Math.pow(0.06, dt);
-      armVel.z *= Math.pow(0.06, dt);
-      armVel.rot *= Math.pow(0.08, dt);
+      // 気持ちいい慣性減衰（離してもスーッと滑る）
+      armVel.x *= Math.pow(0.32, dt);
+      armVel.z *= Math.pow(0.32, dt);
+      armVel.rot *= Math.pow(0.28, dt);
 
       armPos.x = Math.max(-4.1, Math.min(4.1, armPos.x + armVel.x * dt));
       armPos.z = Math.max(-1.6, Math.min(1.6, armPos.z + armVel.z * dt));
@@ -678,21 +695,22 @@
       // フェーズ進行
       if (phase === 'DESCEND') {
         clawSpread = CLAW_OPEN;
-        armPos.y -= 2.5 * dt;
-        if (armPos.y <= 1.02) {
-          armPos.y = 1.02;
+        armPos.y -= 2.0 * dt;
+        if (armPos.y <= 1.03) {
+          armPos.y = 1.03;
           spentYen += 100;
           spentText.textContent = `溶かした金額: ¥${spentYen.toLocaleString()}`;
           beep(880, 0.08, 'square', 0.07);
           setPhase('GRAB_CLOSE');
         }
       } else if (phase === 'GRAB_CLOSE') {
-        clawSpread = Math.max(CLAW_CLOSED, clawSpread - 0.9 * dt);
-        if (clawSpread <= CLAW_CLOSED && phaseTimer > 0.45) {
+        // ゆっくり確実に挟み込む
+        clawSpread = Math.max(CLAW_CLOSED, clawSpread - 0.72 * dt);
+        if (clawSpread <= CLAW_CLOSED && phaseTimer > 0.5) {
           setPhase('LIFT');
         }
       } else if (phase === 'LIFT') {
-        armPos.y += 2.3 * dt;
+        armPos.y += 1.9 * dt;
         if (armPos.y >= ARM_TOP_Y) {
           armPos.y = ARM_TOP_Y;
           const lifted = blocks.some(b =>
@@ -708,7 +726,6 @@
       } else if (phase === 'RESET') {
         clawSpread = CLAW_OPEN;
         armVel.x = 0; armVel.z = 0; armVel.rot = 0;
-        // 位置も回転角度も初期状態 (rot = 0) へリセット
         armPos.x += (POOL_X - armPos.x) * Math.min(1, 8 * dt);
         armPos.z += (0 - armPos.z) * Math.min(1, 8 * dt);
         armPos.y += (ARM_TOP_Y - armPos.y) * Math.min(1, 8 * dt);
@@ -719,10 +736,10 @@
         }
       }
 
-      syncClaws();
+      syncClaws(dt);
 
       // 2. 高精度物理ステップ
-      world.step(1 / 120, dt, 8);
+      world.step(1 / 120, dt, 10);
 
       // 3. 厳粛な崩壊判定 ＆ 段判定
       let maxH = 0;
